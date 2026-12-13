@@ -1,0 +1,26 @@
+{
+  "requiredResourceAccess": [
+    {
+      "resourceAppId": "18a66f5f-dbdf-4c17-9dd7-1634712a9cbe",
+      "resourceAccess": [
+        { "id": "1a7925b5-f871-417a-9b8b-303f9f29fa10", "type": "Scope" }
+      ]
+    },
+    {
+      "resourceAppId": "${API_APP_ID}",
+      "resourceAccess": [
+        { "id": "${TOOLS_READ_SCOPE_ID}", "type": "Scope" }
+      ]
+    }
+  ],
+  "inheritablePermissions": [
+    {
+      "resourceAppId": "18a66f5f-dbdf-4c17-9dd7-1634712a9cbe",
+      "inheritableScopes": { "@odata.type": "#microsoft.graph.allAllowedScopes", "kind": "allAllowed" }
+    },
+    {
+      "resourceAppId": "${API_APP_ID}",
+      "inheritableScopes": { "@odata.type": "#microsoft.graph.allAllowedScopes", "kind": "allAllowed" }
+    }
+  ]
+}

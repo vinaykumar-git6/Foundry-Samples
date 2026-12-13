@@ -1,0 +1,459 @@
+<?xml version="1.0" encoding="utf-8"?>
+<con:soapui-project activeEnvironment="Default" name="AFG Customer MCP JWT" resourceRoot="" soapui-version="5.9.1" abortOnError="false" runType="SEQUENTIAL" xmlns:con="http://eviware.com/soapui/config">
+  <con:description>Demonstrates the AFG MCP scenario without any user sign-in: the client application gets an app-only Microsoft Entra JWT with the OAuth 2.0 client credentials flow and a certificate (private_key_jwt, no client secret), then calls the AFG Customer MCP server in Azure API Management with it. The certificate's private key is used from the Windows certificate store (CurrentUser\My, installed non-exportable by ../setup.ps1); no token or key is saved in this file. This tracked file keeps the project properties empty: ../setup.ps1 writes a filled-in copy, AFG-Customer-MCP-JWT-soapui-project.local.xml (gitignored), next to it. Open that copy in SoapUI.</con:description>
+  <con:settings />
+  <con:interface xsi:type="con:RestService" wadlVersion="http://wadl.dev.java.net/2009/02" name="Microsoft Entra ID" type="rest" basePath="/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <con:description>OAuth 2.0 v2.0 token endpoint of the tenant.</con:description>
+    <con:settings />
+    <con:definitionCache type="TEXT" />
+    <con:endpoints>
+      <con:endpoint>https://login.microsoftonline.com/${#Project#TenantId}</con:endpoint>
+    </con:endpoints>
+    <con:resource name="token" path="oauth2/v2.0/token">
+      <con:settings />
+      <con:parameters />
+      <con:method name="Client credentials" method="POST">
+        <con:settings />
+        <con:parameters />
+        <con:request name="Client credentials (certificate)" mediaType="application/x-www-form-urlencoded" postQueryString="false">
+          <con:settings />
+          <con:endpoint>https://login.microsoftonline.com/${#Project#TenantId}</con:endpoint>
+          <con:request><![CDATA[grant_type=client_credentials&client_id=${#Project#ClientId}&scope=${scopeEncoded}&client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer&client_assertion=${clientAssertion}]]></con:request>
+          <con:credentials>
+            <con:authType>No Authorization</con:authType>
+          </con:credentials>
+          <con:jmsConfig JMSDeliveryMode="PERSISTENT" />
+          <con:jmsPropertyConfig />
+          <con:parameters />
+        </con:request>
+      </con:method>
+    </con:resource>
+  </con:interface>
+  <con:interface xsi:type="con:RestService" wadlVersion="http://wadl.dev.java.net/2009/02" name="API Management (MCP server)" type="rest" basePath="/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <con:description>AFG Customer MCP server in API Management (Streamable HTTP, JSON-RPC). The policy requires a JWT with aud = MCP server app, roles contains Mcp.Customers.Read and azp = the client app.</con:description>
+    <con:settings />
+    <con:definitionCache type="TEXT" />
+    <con:endpoints>
+      <con:endpoint>${#Project#ApimGatewayUrl}/${#Project#McpApiPath}</con:endpoint>
+    </con:endpoints>
+    <con:resource name="mcp" path="mcp">
+      <con:settings />
+      <con:parameters />
+      <con:method name="MCP JSON-RPC" method="POST">
+        <con:settings />
+        <con:parameters />
+        <con:request name="tools/list" mediaType="application/json" postQueryString="false">
+          <con:settings>
+            <con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment xmlns:con="http://eviware.com/soapui/config"&gt;
+  &lt;con:entry key="Accept" value="application/json, text/event-stream"/&gt;
+  &lt;con:entry key="Authorization" value="Bearer ${accessToken}"/&gt;
+&lt;/xml-fragment&gt;</con:setting>
+          </con:settings>
+          <con:endpoint>${#Project#ApimGatewayUrl}/${#Project#McpApiPath}</con:endpoint>
+          <con:request><![CDATA[{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}]]></con:request>
+          <con:credentials>
+            <con:authType>No Authorization</con:authType>
+          </con:credentials>
+          <con:jmsConfig JMSDeliveryMode="PERSISTENT" />
+          <con:jmsPropertyConfig />
+          <con:parameters />
+        </con:request>
+      </con:method>
+    </con:resource>
+  </con:interface>
+  <con:interface xsi:type="con:RestService" wadlVersion="http://wadl.dev.java.net/2009/02" name="Container App (direct)" type="rest" basePath="/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <con:description>The Customer API's own URL. Ingress only accepts API Management's outbound IPs, so a direct call must be refused.</con:description>
+    <con:settings />
+    <con:definitionCache type="TEXT" />
+    <con:endpoints>
+      <con:endpoint>${#Project#ContainerAppUrl}</con:endpoint>
+    </con:endpoints>
+    <con:resource name="customer" path="customers/C1001">
+      <con:settings />
+      <con:parameters />
+      <con:method name="Get customer" method="GET">
+        <con:settings />
+        <con:parameters />
+        <con:request name="Get customer" mediaType="application/json">
+          <con:settings />
+          <con:endpoint>${#Project#ContainerAppUrl}</con:endpoint>
+          <con:request />
+          <con:credentials>
+            <con:authType>No Authorization</con:authType>
+          </con:credentials>
+          <con:jmsConfig JMSDeliveryMode="PERSISTENT" />
+          <con:jmsPropertyConfig />
+          <con:parameters />
+        </con:request>
+      </con:method>
+    </con:resource>
+  </con:interface>
+  <con:testSuite name="AFG Customer MCP JWT">
+    <con:description>Run a whole test case (not single steps): steps pass the assertion, token and MCP session to each other through the run context.</con:description>
+    <con:settings />
+    <con:runType>SEQUENTIAL</con:runType>
+    <con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Get JWT (client credentials) and call MCP" searchProperties="true">
+      <con:description>1) signs a client assertion with the client certificate (Windows store), 2) exchanges it for an app-only JWT at Microsoft Entra ID, 3) decodes and checks the claims, 4) calls the MCP server in API Management: initialize, tools/list, tools/call get-customer C1001.</con:description>
+      <con:settings />
+      <con:testStep type="groovy" name="Build client assertion (certificate)">
+        <con:settings />
+        <con:config>
+          <script><![CDATA[import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.PrivateKey
+import java.security.Signature
+import groovy.json.JsonOutput
+
+def tenant = context.expand('${#Project#TenantId}').trim()
+def clientId = context.expand('${#Project#ClientId}').trim()
+def mcpAppId = context.expand('${#Project#McpAppId}').trim()
+def thumb = context.expand('${#Project#ClientCertThumbprint}').replaceAll(/[^0-9A-Fa-f]/, '').toUpperCase()
+assert clientId ==~ /[0-9a-fA-F-]{36}/ : 'Project property ClientId is empty. Run ../setup.ps1 first and open the .local.xml copy.'
+assert thumb : 'Project property ClientCertThumbprint is empty. Run ../setup.ps1 first and open the .local.xml copy.'
+
+// Windows user certificate store via SunMSCAPI: the private key is used in place, never exported.
+def store = KeyStore.getInstance('Windows-MY')
+store.load(null, null)
+def sha1 = { byte[] b -> MessageDigest.getInstance('SHA-1').digest(b).encodeHex().toString().toUpperCase() }
+def alias = store.aliases().toList().find { a -> def c = store.getCertificate(a); c && sha1(c.encoded) == thumb }
+assert alias : "Certificate ${thumb} is not in Cert:\\CurrentUser\\My. Run ../setup.ps1 (it installs it from Key Vault)."
+def cert = store.getCertificate(alias)
+def key = store.getKey(alias, null) as PrivateKey
+assert key : 'The certificate has no private key in the store.'
+
+def b64 = Base64.urlEncoder.withoutPadding()
+long now = System.currentTimeMillis().intdiv(1000)
+def header = [alg: 'RS256', typ: 'JWT',
+              x5t: b64.encodeToString(MessageDigest.getInstance('SHA-1').digest(cert.encoded)),
+              'x5t#S256': b64.encodeToString(MessageDigest.getInstance('SHA-256').digest(cert.encoded))]
+def claims = [aud: "https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token".toString(), iss: clientId, sub: clientId,
+              jti: UUID.randomUUID().toString(), iat: now, nbf: now, exp: now + 300]
+def signingInput = b64.encodeToString(JsonOutput.toJson(header).getBytes('UTF-8')) + '.' +
+                   b64.encodeToString(JsonOutput.toJson(claims).getBytes('UTF-8'))
+def signer = Signature.getInstance('SHA256withRSA')
+signer.initSign(key)
+signer.update(signingInput.getBytes('US-ASCII'))
+def assertion = signingInput + '.' + b64.encodeToString(signer.sign())
+
+context.setProperty('clientAssertion', assertion)
+context.setProperty('scopeEncoded', URLEncoder.encode("api://${mcpAppId}/.default".toString(), 'UTF-8'))
+log.info "Client assertion signed with certificate ${thumb} (${cert.subjectX500Principal.name}); valid 5 minutes."]]></script>
+        </con:config>
+      </con:testStep>
+      <con:testStep type="restrequest" name="Request token (client_credentials)">
+        <con:settings />
+        <con:config service="Microsoft Entra ID" resourcePath="/oauth2/v2.0/token" methodName="Client credentials" xsi:type="con:RestRequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+          <con:restRequest name="Request token (client_credentials)" mediaType="application/x-www-form-urlencoded" postQueryString="false">
+            <con:settings />
+            <con:endpoint>https://login.microsoftonline.com/${#Project#TenantId}</con:endpoint>
+            <con:request><![CDATA[grant_type=client_credentials&client_id=${#Project#ClientId}&scope=${scopeEncoded}&client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer&client_assertion=${clientAssertion}]]></con:request>
+            <con:assertion type="Valid HTTP Status Codes" name="HTTP 200">
+              <con:configuration>
+                <codes>200</codes>
+              </con:configuration>
+            </con:assertion>
+            <con:assertion type="Simple Contains" name="Has access_token">
+              <con:configuration>
+                <token>"access_token"</token>
+                <ignoreCase>false</ignoreCase>
+                <useRegEx>false</useRegEx>
+              </con:configuration>
+            </con:assertion>
+            <con:credentials>
+              <con:authType>No Authorization</con:authType>
+            </con:credentials>
+            <con:jmsConfig JMSDeliveryMode="PERSISTENT" />
+            <con:jmsPropertyConfig />
+            <con:parameters />
+          </con:restRequest>
+        </con:config>
+      </con:testStep>
+      <con:testStep type="groovy" name="Decode JWT claims">
+        <con:settings />
+        <con:config>
+          <script><![CDATA[import groovy.json.JsonSlurper
+
+def text = context.expand('${Request token (client_credentials)#Response}')
+def response = text ? new JsonSlurper().parseText(text) : [:]
+assert response.access_token : "No access_token: ${response.error} ${response.error_description}"
+def token = response.access_token as String
+context.setProperty('accessToken', token)
+context.removeProperty('clientAssertion')
+
+def parts = token.split('\\.')
+assert parts.length == 3 : 'The access token is not a JWT.'
+def claims = new JsonSlurper().parseText(new String(Base64.urlDecoder.decode(parts[1]), 'UTF-8'))
+def roles = claims.roles ?: []
+def when = { s -> new Date((s as long) * 1000L).format('yyyy-MM-dd HH:mm:ss zzz') }
+
+log.info "JWT ${token.take(10)}... (${token.length()} chars, not logged in full)"
+log.info "  aud    ${claims.aud}   (the MCP server app registration)"
+log.info "  roles  ${roles}   (app role granted to the client app)"
+log.info "  azp    ${claims.azp}   (the client app)"
+log.info "  idtyp  ${claims.idtyp ?: '(not issued)'}   app-only token: no scp, no upn/oid of a user"
+log.info "  iss    ${claims.iss}"
+log.info "  tid    ${claims.tid}   ver ${claims.ver}"
+log.info "  exp    ${when(claims.exp)}"
+
+def mcpAppId = context.expand('${#Project#McpAppId}')
+assert claims.aud in [mcpAppId, "api://${mcpAppId}".toString()] : "Audience ${claims.aud} is not the MCP server: APIM would answer 401"
+assert claims.tid == context.expand('${#Project#TenantId}') : "Token from tenant ${claims.tid}: APIM would answer 401"
+assert claims.azp == context.expand('${#Project#ClientId}') : "azp ${claims.azp} is not the registered client app: APIM would answer 401"
+assert context.expand('${#Project#McpRole}') in roles : 'App role missing: APIM would answer 401'
+assert !claims.scp && !claims.upn : 'Expected an app-only token (no user claims).'
+
+if (context.expand('${#TestCase#CopyTokenToClipboard}').toBoolean()) {
+    try {
+        java.awt.Toolkit.defaultToolkit.systemClipboard.setContents(new java.awt.datatransfer.StringSelection(token), null)
+        log.info 'The full token is on the clipboard (paste it into https://jwt.ms to inspect it). Valid until ' + when(claims.exp)
+    } catch (e) { log.info "Clipboard not available (${e.class.simpleName})" }
+}]]></script>
+        </con:config>
+      </con:testStep>
+      <con:testStep type="restrequest" name="MCP initialize">
+        <con:settings />
+        <con:config service="API Management (MCP server)" resourcePath="/mcp" methodName="MCP JSON-RPC" xsi:type="con:RestRequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+          <con:restRequest name="MCP initialize" mediaType="application/json" postQueryString="false">
+            <con:settings>
+              <con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment xmlns:con="http://eviware.com/soapui/config"&gt;
+  &lt;con:entry key="Accept" value="application/json, text/event-stream"/&gt;
+  &lt;con:entry key="Authorization" value="Bearer ${accessToken}"/&gt;
+&lt;/xml-fragment&gt;</con:setting>
+            </con:settings>
+            <con:endpoint>${#Project#ApimGatewayUrl}/${#Project#McpApiPath}</con:endpoint>
+            <con:request><![CDATA[{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"soapui","version":"1.0"}}}]]></con:request>
+            <con:assertion type="Valid HTTP Status Codes" name="HTTP 200 (APIM accepted the JWT)">
+              <con:configuration>
+                <codes>200</codes>
+              </con:configuration>
+            </con:assertion>
+            <con:assertion type="Simple Contains" name="Has serverInfo">
+              <con:configuration>
+                <token>serverInfo</token>
+                <ignoreCase>false</ignoreCase>
+                <useRegEx>false</useRegEx>
+              </con:configuration>
+            </con:assertion>
+            <con:credentials>
+              <con:authType>No Authorization</con:authType>
+            </con:credentials>
+            <con:jmsConfig JMSDeliveryMode="PERSISTENT" />
+            <con:jmsPropertyConfig />
+            <con:parameters />
+          </con:restRequest>
+        </con:config>
+      </con:testStep>
+      <con:testStep type="groovy" name="Keep MCP session id">
+        <con:settings />
+        <con:config>
+          <script><![CDATA[// Streamable HTTP: when the server returns Mcp-Session-Id, later requests must send it back.
+def response = testRunner.testCase.getTestStepByName('MCP initialize').testRequest.response
+def values = response?.responseHeaders?.find { k, v -> k?.equalsIgnoreCase('Mcp-Session-Id') }?.value
+def sessionId = values ? values[0] : ''
+context.setProperty('mcpSessionId', sessionId)
+log.info sessionId ? "MCP session ${sessionId}" : 'Server is stateless (no Mcp-Session-Id).']]></script>
+        </con:config>
+      </con:testStep>
+      <con:testStep type="restrequest" name="MCP tools/list">
+        <con:settings />
+        <con:config service="API Management (MCP server)" resourcePath="/mcp" methodName="MCP JSON-RPC" xsi:type="con:RestRequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+          <con:restRequest name="MCP tools/list" mediaType="application/json" postQueryString="false">
+            <con:settings>
+              <con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment xmlns:con="http://eviware.com/soapui/config"&gt;
+  &lt;con:entry key="Accept" value="application/json, text/event-stream"/&gt;
+  &lt;con:entry key="Authorization" value="Bearer ${accessToken}"/&gt;
+  &lt;con:entry key="Mcp-Session-Id" value="${mcpSessionId}"/&gt;
+  &lt;con:entry key="MCP-Protocol-Version" value="2025-06-18"/&gt;
+&lt;/xml-fragment&gt;</con:setting>
+            </con:settings>
+            <con:endpoint>${#Project#ApimGatewayUrl}/${#Project#McpApiPath}</con:endpoint>
+            <con:request><![CDATA[{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}]]></con:request>
+            <con:assertion type="Valid HTTP Status Codes" name="HTTP 200">
+              <con:configuration>
+                <codes>200</codes>
+              </con:configuration>
+            </con:assertion>
+            <con:assertion type="Simple Contains" name="Lists get-customer">
+              <con:configuration>
+                <token>get-customer</token>
+                <ignoreCase>false</ignoreCase>
+                <useRegEx>false</useRegEx>
+              </con:configuration>
+            </con:assertion>
+            <con:credentials>
+              <con:authType>No Authorization</con:authType>
+            </con:credentials>
+            <con:jmsConfig JMSDeliveryMode="PERSISTENT" />
+            <con:jmsPropertyConfig />
+            <con:parameters />
+          </con:restRequest>
+        </con:config>
+      </con:testStep>
+      <con:testStep type="restrequest" name="MCP tools/call get-customer C1001">
+        <con:settings />
+        <con:config service="API Management (MCP server)" resourcePath="/mcp" methodName="MCP JSON-RPC" xsi:type="con:RestRequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+          <con:restRequest name="MCP tools/call get-customer C1001" mediaType="application/json" postQueryString="false">
+            <con:settings>
+              <con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment xmlns:con="http://eviware.com/soapui/config"&gt;
+  &lt;con:entry key="Accept" value="application/json, text/event-stream"/&gt;
+  &lt;con:entry key="Authorization" value="Bearer ${accessToken}"/&gt;
+  &lt;con:entry key="Mcp-Session-Id" value="${mcpSessionId}"/&gt;
+  &lt;con:entry key="MCP-Protocol-Version" value="2025-06-18"/&gt;
+&lt;/xml-fragment&gt;</con:setting>
+            </con:settings>
+            <con:endpoint>${#Project#ApimGatewayUrl}/${#Project#McpApiPath}</con:endpoint>
+            <con:request><![CDATA[{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get-customer","arguments":{"customerId":"C1001"}}}]]></con:request>
+            <con:assertion type="Valid HTTP Status Codes" name="HTTP 200">
+              <con:configuration>
+                <codes>200</codes>
+              </con:configuration>
+            </con:assertion>
+            <con:assertion type="Simple Contains" name="Returns Aisha Rahman (APIM to Container App with APIM's own JWT)">
+              <con:configuration>
+                <token>Aisha Rahman</token>
+                <ignoreCase>false</ignoreCase>
+                <useRegEx>false</useRegEx>
+              </con:configuration>
+            </con:assertion>
+            <con:credentials>
+              <con:authType>No Authorization</con:authType>
+            </con:credentials>
+            <con:jmsConfig JMSDeliveryMode="PERSISTENT" />
+            <con:jmsPropertyConfig />
+            <con:parameters />
+          </con:restRequest>
+        </con:config>
+      </con:testStep>
+      <con:properties>
+        <con:property>
+          <con:name>CopyTokenToClipboard</con:name>
+          <con:value>true</con:value>
+        </con:property>
+      </con:properties>
+      <con:reportParameters />
+    </con:testCase>
+    <con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Security: requests that must be rejected" searchProperties="true">
+      <con:description>Negative checks (no token needed): MCP call without a token and with a forged token must get 401 from API Management; a direct call to the Container App must be refused by its IP restriction (403).</con:description>
+      <con:settings />
+      <con:testStep type="restrequest" name="MCP without a token -&gt; 401">
+        <con:settings />
+        <con:config service="API Management (MCP server)" resourcePath="/mcp" methodName="MCP JSON-RPC" xsi:type="con:RestRequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+          <con:restRequest name="MCP without a token -&gt; 401" mediaType="application/json" postQueryString="false">
+            <con:settings>
+              <con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment xmlns:con="http://eviware.com/soapui/config"&gt;
+  &lt;con:entry key="Accept" value="application/json, text/event-stream"/&gt;
+&lt;/xml-fragment&gt;</con:setting>
+            </con:settings>
+            <con:endpoint>${#Project#ApimGatewayUrl}/${#Project#McpApiPath}</con:endpoint>
+            <con:request><![CDATA[{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}]]></con:request>
+            <con:assertion type="Valid HTTP Status Codes" name="HTTP 401">
+              <con:configuration>
+                <codes>401</codes>
+              </con:configuration>
+            </con:assertion>
+            <con:credentials>
+              <con:authType>No Authorization</con:authType>
+            </con:credentials>
+            <con:jmsConfig JMSDeliveryMode="PERSISTENT" />
+            <con:jmsPropertyConfig />
+            <con:parameters />
+          </con:restRequest>
+        </con:config>
+      </con:testStep>
+      <con:testStep type="restrequest" name="MCP with a forged token -&gt; 401">
+        <con:settings />
+        <con:config service="API Management (MCP server)" resourcePath="/mcp" methodName="MCP JSON-RPC" xsi:type="con:RestRequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+          <con:restRequest name="MCP with a forged token -&gt; 401" mediaType="application/json" postQueryString="false">
+            <con:settings>
+              <con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment xmlns:con="http://eviware.com/soapui/config"&gt;
+  &lt;con:entry key="Accept" value="application/json, text/event-stream"/&gt;
+  &lt;con:entry key="Authorization" value="Bearer eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJhdWQiOiJhcGk6Ly9mb3JnZWQiLCJyb2xlcyI6WyJNY3AuQ3VzdG9tZXJzLlJlYWQiXX0."/&gt;
+&lt;/xml-fragment&gt;</con:setting>
+            </con:settings>
+            <con:endpoint>${#Project#ApimGatewayUrl}/${#Project#McpApiPath}</con:endpoint>
+            <con:request><![CDATA[{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}]]></con:request>
+            <con:assertion type="Valid HTTP Status Codes" name="HTTP 401">
+              <con:configuration>
+                <codes>401</codes>
+              </con:configuration>
+            </con:assertion>
+            <con:credentials>
+              <con:authType>No Authorization</con:authType>
+            </con:credentials>
+            <con:jmsConfig JMSDeliveryMode="PERSISTENT" />
+            <con:jmsPropertyConfig />
+            <con:parameters />
+          </con:restRequest>
+        </con:config>
+      </con:testStep>
+      <con:testStep type="restrequest" name="Direct call to Container App -&gt; 403">
+        <con:settings />
+        <con:config service="Container App (direct)" resourcePath="/customers/C1001" methodName="Get customer" xsi:type="con:RestRequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+          <con:restRequest name="Direct call to Container App -&gt; 403" mediaType="application/json">
+            <con:settings />
+            <con:endpoint>${#Project#ContainerAppUrl}</con:endpoint>
+            <con:request />
+            <con:assertion type="Valid HTTP Status Codes" name="HTTP 403 (IP restriction)">
+              <con:configuration>
+                <codes>403</codes>
+              </con:configuration>
+            </con:assertion>
+            <con:credentials>
+              <con:authType>No Authorization</con:authType>
+            </con:credentials>
+            <con:jmsConfig JMSDeliveryMode="PERSISTENT" />
+            <con:jmsPropertyConfig />
+            <con:parameters />
+          </con:restRequest>
+        </con:config>
+      </con:testStep>
+      <con:properties />
+      <con:reportParameters />
+    </con:testCase>
+    <con:properties />
+    <con:reportParameters />
+  </con:testSuite>
+  <con:requirements />
+  <con:properties>
+    <con:property>
+      <con:name>TenantId</con:name>
+      <con:value></con:value>
+    </con:property>
+    <con:property>
+      <con:name>ClientId</con:name>
+      <con:value></con:value>
+    </con:property>
+    <con:property>
+      <con:name>McpAppId</con:name>
+      <con:value></con:value>
+    </con:property>
+    <con:property>
+      <con:name>McpRole</con:name>
+      <con:value></con:value>
+    </con:property>
+    <con:property>
+      <con:name>ClientCertThumbprint</con:name>
+      <con:value></con:value>
+    </con:property>
+    <con:property>
+      <con:name>ApimGatewayUrl</con:name>
+      <con:value></con:value>
+    </con:property>
+    <con:property>
+      <con:name>McpApiPath</con:name>
+      <con:value></con:value>
+    </con:property>
+    <con:property>
+      <con:name>ContainerAppUrl</con:name>
+      <con:value></con:value>
+    </con:property>
+  </con:properties>
+  <con:wssContainer />
+  <con:databaseConnectionContainer />
+  <con:oAuth2ProfileContainer />
+  <con:reporting>
+    <con:xmlTemplates />
+    <con:parameters />
+  </con:reporting>
+  <con:sensitiveInformation />
+</con:soapui-project>

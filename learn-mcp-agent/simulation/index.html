@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>learn-mcp-agent · agent JWT flow through Foundry, API Management and Microsoft Learn MCP</title>
+<!--
+  Self-contained simulation (no network, no libraries) of learn-mcp-agent: a Foundry agent calls the JWT-protected
+  Microsoft Learn MCP server in API Management with its own agent-identity token. No real tokens are used.
+-->
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --panel2: #1c2330; --border: #30363d;
+    --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff;
+    --ok: #3fb950; --bad: #f85149; --warn: #d29922;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--text);
+    font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  header {
+    padding: 12px 20px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap;
+    gap: 12px; align-items: center; justify-content: space-between; background: var(--panel);
+  }
+  h1 { font-size: 17px; margin: 0; }
+  .sub { color: var(--muted); font-size: 12.5px; }
+  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button, select {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 12px; font: inherit; cursor: pointer;
+  }
+  button:hover:not(:disabled), select:hover { border-color: var(--accent); }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button.primary { background: #1f6feb; border-color: #1f6feb; min-width: 92px; }
+  button:disabled { opacity: .4; cursor: default; }
+  label.speed { color: var(--muted); font-size: 12.5px; display: flex; gap: 6px; align-items: center; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
+  .stage { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); }
+  .lanes { display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--border); background: var(--panel); }
+  .lane-head { padding: 10px 6px; text-align: center; border-right: 1px dashed #21262d; transition: background .25s; }
+  .lane-head:last-child { border-right: 0; }
+  .lane-head .ico {
+    width: 34px; height: 34px; border-radius: 50%; margin: 0 auto 4px; display: grid; place-items: center;
+    font-weight: 700; font-size: 13px; color: #0d1117;
+  }
+  .lane-head .nm { font-weight: 600; font-size: 13px; }
+  .lane-head .ds { color: var(--muted); font-size: 11px; line-height: 1.3; }
+  .lane-head.active { background: #1f6feb22; }
+  .lane-head.active .nm { color: var(--accent); }
+  .diagram-wrap { flex: 1; min-height: 0; overflow-y: auto; position: relative; scrollbar-gutter: stable; }
+  svg#diagram { display: block; width: 100%; }
+  .banner {
+    padding: 8px 14px; border-top: 1px solid var(--border); background: var(--panel); font-size: 12.5px;
+    display: flex; gap: 16px; flex-wrap: wrap; align-items: center;
+  }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; color: var(--muted); }
+  .legend span { display: inline-flex; gap: 5px; align-items: center; }
+  .sw { width: 22px; height: 12px; border-radius: 3px; display: inline-block; }
+  .progress { display: flex; gap: 4px; flex-wrap: wrap; padding: 8px 14px; border-top: 1px solid var(--border); background: var(--panel); }
+  .progress button { padding: 2px 0; width: 28px; font-size: 11.5px; border-radius: 4px; }
+  .progress button.done { background: #1f6feb44; border-color: #1f6feb88; }
+  .progress button.cur { background: #1f6feb; border-color: #1f6feb; }
+  .progress button.fail { background: #f8514955; border-color: var(--bad); }
+  aside { overflow-y: auto; padding: 16px; background: var(--panel); }
+  .stepno { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .title { font-size: 17px; font-weight: 600; margin: 2px 0 8px; }
+  .desc { color: #c9d1d9; }
+  .desc code, .claims code { background: #0d1117; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .checks { list-style: none; padding: 0; margin: 12px 0 0; }
+  .checks li { padding: 5px 8px; border-radius: 6px; margin-bottom: 4px; background: var(--panel2); display: flex; gap: 8px; }
+  .checks li.ok::before { content: "✓"; color: var(--ok); font-weight: 700; }
+  .checks li.bad { background: #f8514922; }
+  .checks li.bad::before { content: "✗"; color: var(--bad); font-weight: 700; }
+  .checks li.warn { background: #d2992222; }
+  .checks li.warn::before { content: "⚠"; color: var(--warn); font-weight: 700; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 20px 0 8px; }
+  .tok { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; overflow: hidden; transition: opacity .25s, box-shadow .25s; }
+  .tok.pending { opacity: .35; }
+  .tok.active { box-shadow: 0 0 0 2px var(--tc); }
+  .tok-h { display: flex; gap: 8px; align-items: center; padding: 7px 10px; background: var(--panel2); }
+  .chip { font-weight: 700; font-size: 12px; padding: 1px 8px; border-radius: 10px; color: #0d1117; }
+  .tok-h .nm { font-weight: 600; font-size: 13px; }
+  .tok-h .st { margin-left: auto; font-size: 11.5px; color: var(--muted); }
+  .claims { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .claims td { padding: 4px 10px; border-top: 1px solid #21262d; vertical-align: top; }
+  .claims td:first-child { color: var(--muted); width: 76px; font-family: Consolas, monospace; }
+  .claims tr.same td:last-child { color: #f2cc60; }
+  .claims tr.notyou td:last-child { color: #ff9492; }
+  .claims tr.agent td:last-child { color: #f778ba; }
+  .cmp { margin-top: 10px; background: var(--bg); border-radius: 6px; }
+  .cmp td:first-child { width: 92px; font-family: inherit; }
+  .claims .how { color: var(--muted); }
+  .note { margin-top: 14px; padding: 10px 12px; border-left: 3px solid var(--accent); background: #1f6feb14; border-radius: 0 6px 6px 0; font-size: 12.5px; }
+  .result { margin-top: 12px; padding: 8px 12px; border-radius: 6px; font-weight: 600; }
+  .result.ok { background: #3fb95022; color: var(--ok); }
+  .result.fail { background: #f8514922; color: var(--bad); }
+  .result.warn { background: #d2992222; color: var(--warn); }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } aside { border-top: 1px solid var(--border); } .stage { min-height: 70vh; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="heading">Agent JWT: Foundry agent → API Management → Microsoft Learn MCP</h1>
+    <div class="sub" id="subheading">learn-mcp-agent simulation · the agent authenticates with its own JWT (agent identity, app-only)</div>
+  </div>
+  <div class="controls">
+    <select id="scenario" aria-label="Scenario"></select>
+    <button id="reset" title="Reset (R)">⟲ Reset</button>
+    <button id="prev" title="Previous step (←)">◀ Prev</button>
+    <button id="play" class="primary" title="Play / pause (Space)">▶ Play</button>
+    <button id="next" title="Next step (→)">Next ▶</button>
+    <label class="speed">Speed <input id="speed" type="range" min="0.5" max="3" step="0.25" value="1" aria-label="Animation speed"></label>
+  </div>
+</header>
+<main>
+  <section class="stage">
+    <div class="lanes" id="lanes"></div>
+    <div class="diagram-wrap" id="wrap"><svg id="diagram" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sequence of token exchanges"></svg></div>
+    <div class="progress" id="progress" aria-label="Steps"></div>
+    <div class="banner">
+      <div class="legend" id="legend"></div>
+    </div>
+  </section>
+  <aside aria-live="polite">
+    <div class="stepno" id="stepno"></div>
+    <div class="title" id="title"></div>
+    <div class="desc" id="desc"></div>
+    <ul class="checks" id="checks"></ul>
+    <div id="result"></div>
+    <h2>Tokens (decoded claims)</h2>
+    <div id="tokens"></div>
+    <div class="note" id="insight"></div>
+  </aside>
+</main>
+
+<script>
+'use strict';
+
+const COLORS = { TF: '#58a6ff', TB: '#56d4dd', TA: '#f778ba', TX: '#d29922', data: '#8b949e', bad: '#f85149', ok: '#3fb950' };
+const CHIP = { TF: 'YOU', TB: 'BP', TA: 'JWT', TX: 'ARM' };
+const LEGEND = { TF: 'YOU your Foundry token (calls the agent)', TB: 'BP blueprint → agent identity exchange',
+  TA: 'JWT agent identity → APIM (app-only)', TX: 'token for another API' };
+const W = 1400, ROW = 70, TOP = 30;
+
+const ACTORS = [
+  { id: 'user',  ico: 'U', color: '#58a6ff', name: 'You',                 ds: 'Browser · question page' },
+  { id: 'app',   ico: 'P', color: '#a5d6ff', name: 'Local app',           ds: 'app.py · 127.0.0.1:8770' },
+  { id: 'agent', ico: 'A', color: '#bc8cff', name: 'Foundry agent',       ds: 'prompt agent · gpt-5.2' },
+  { id: 'entra', ico: 'E', color: '#79c0ff', name: 'Microsoft Entra ID',  ds: 'token issuer · app roles' },
+  { id: 'apim',  ico: 'G', color: '#f0883e', name: 'API Management',      ds: 'JWT-protected MCP API' },
+  { id: 'learn', ico: 'L', color: '#3fb950', name: 'Microsoft Learn MCP', ds: 'learn.microsoft.com/api/mcp (public)' },
+];
+const laneIndex = id => ACTORS.findIndex(a => a.id === id);
+const laneX = id => (laneIndex(id) + 0.5) * W / ACTORS.length;
+
+// Claim rows: [name, value, flag]; flag 'agent' = the agent identity, 'notyou' = the problem in a failure scenario.
+const TOKENS = {
+  TF: { name: 'You → Foundry agent', how: 'Azure CLI sign-in (AzureCliCredential) — authorizes the call to the agent only', claims: [
+    ['aud', 'https://ai.azure.com'], ['scp', 'user_impersonation'], ['oid', 'you (signed-in user)'],
+    ['tid', '&lt;tenant-id&gt; (your tenant)'], ['used for', 'Foundry RBAC on the project — never forwarded to MCP'] ] },
+  TB: { name: 'Blueprint → agent identity', how: 'Agent Service: blueprint federated credential → token exchange (no secret)', claims: [
+    ['aud', 'api://AzureADTokenExchange'], ['sub', '&lt;agent-name&gt;-AgentIdentityBlueprint'],
+    ['purpose', 'prove Agent Service may act as this agent identity'], ['tid', '&lt;tenant-id&gt; (your tenant)'] ] },
+  TA: { name: 'Agent identity → APIM MCP', how: 'Project connection · authType AgenticIdentityToken', claims: [
+    ['aud', '&lt;mcp-app-id&gt; (Learn MCP API app)'], ['roles', 'Tools.Read.All (app role)'], ['idtyp', 'app — no user'],
+    ['azp', '&lt;agent-identity-id&gt; (agent identity)', 'agent'], ['oid', '&lt;agent-identity-id&gt; the agent identity', 'agent'],
+    ['tid', '&lt;tenant-id&gt; (your tenant)'], ['scp', '— (none: not delegated)'] ] },
+  TX: { name: 'Some other token', how: 'az account get-access-token (Azure CLI)', claims: [
+    ['aud', 'https://management.azure.com', 'notyou'], ['scp', 'user_impersonation'], ['roles', '—'],
+    ['azp', '04b07795-… (Azure CLI)'], ['tid', '&lt;tenant-id&gt; (your tenant)'] ] },
+};
+
+const msg = (from, to, label, o = {}) => ({ type: 'msg', from, to, label, ...o });
+const self = (at, label, o = {}) => ({ type: 'self', from: at, to: at, label, ...o });
+
+const MCP_URL = 'https://&lt;apim-name&gt;.azure-api.net/learn-mcp/api/mcp';
+
+function untilJwt(noRole) {
+  return [
+    msg('user', 'app', 'POST /api/ask { question }', { title: 'You ask a question',
+      desc: 'Example: <i>"How do I secure an MCP server with Azure API Management?"</i>. The page only sends the question text.' }),
+    msg('app', 'agent', 'Responses API · Bearer YOU', { token: 'TF', title: 'Local app calls the Foundry agent',
+      desc: '<code>app.py</code> uses your <code>az login</code> to call the agent endpoint. This token proves you may <b>use the agent</b> (Foundry RBAC). It is <b>not</b> passed to the MCP server.' }),
+    self('agent', 'Model picks microsoft_docs_search', { title: 'The model decides to call a Learn tool',
+      desc: 'The agent has one MCP tool (server <code>microsoft_learn</code>) limited to three read-only tools: <code>microsoft_docs_search</code>, <code>microsoft_docs_fetch</code>, <code>microsoft_code_sample_search</code>.' }),
+    msg('agent', 'entra', 'blueprint credential · token exchange', { token: 'TB', title: 'Agent Service proves it is the agent blueprint',
+      desc: 'The project connection has <code>authType: AgenticIdentityToken</code>. Agent Service authenticates as the agent <b>blueprint</b> with a federated credential — there is no client secret anywhere.',
+      checks: [['ok', 'Blueprint federated credential (no secret)']] }),
+    msg('agent', 'entra', 'agent identity · scope <Learn MCP API>/.default', { token: 'TB', title: 'Agent identity requests a JWT for the Learn MCP API',
+      desc: 'Client credentials for the <b>agent identity</b> with the connection\'s audience (the API\'s Application ID URI). No user assertion: this is app-only, not on-behalf-of.',
+      checks: [noRole ? ['bad', 'App role Tools.Read.All assigned to the agent identity'] : ['ok', 'App role Tools.Read.All assigned to the agent identity']] }),
+    msg('entra', 'agent', noRole ? 'JWT (roles empty)' : 'JWT', { token: 'TA', ret: true, title: noRole ? 'Entra issues a JWT — without the role' : 'Entra issues the agent\'s JWT',
+      desc: noRole
+        ? 'The API doesn\'t require assignment, so Entra still issues a token. But <code>roles</code> is empty: nothing in it says the agent may use the tools.'
+        : 'v2 access token: <code>aud</code> = the API\'s client ID, <code>roles</code> = <code>Tools.Read.All</code>, <code>idtyp=app</code>, <code>azp</code>/<code>oid</code> = the agent identity.' }),
+    msg('agent', 'apim', 'MCP tools/call · Authorization: Bearer JWT', { token: 'TA', title: 'Agent calls the MCP server in APIM with its JWT',
+      desc: `POST <code>${MCP_URL}</code> (Streamable HTTP). Agent Service adds the header; the model never sees the token.` }),
+  ];
+}
+
+function apimValidates(roleOk) {
+  return self('apim', 'validate-azure-ad-token', { token: 'TA', fail: !roleOk,
+    title: roleOk ? 'APIM validates the JWT' : 'APIM validates the JWT — role missing',
+    desc: 'The MCP API policy (<code>obo-poc/policies/secured-mcp.policy.xml</code>) runs on every request.',
+    checks: [['ok', 'Signature + issuer = your tenant (&lt;tenant-id&gt;)'], ['ok', 'Not expired'],
+             ['ok', 'aud = &lt;mcp-app-id&gt; or the Application ID URI'],
+             roleOk ? ['ok', 'roles contains Tools.Read.All (or scp contains tools.read)'] : ['bad', 'roles contains Tools.Read.All (or scp contains tools.read)']] });
+}
+
+const SCENARIOS = {
+  happy: { name: 'Ask a question (agent JWT accepted)', tokens: ['TF', 'TB', 'TA'], steps: () => [
+    ...untilJwt(false), apimValidates(true),
+    self('apim', 'delete Authorization header', { title: 'APIM strips the JWT before forwarding',
+      desc: 'Microsoft Learn MCP is a <b>public</b> service. The internal JWT must never leave your tenant, so the policy runs <code>&lt;set-header name="Authorization" exists-action="delete" /&gt;</code>.',
+      checks: [['ok', 'Authorization header removed']] }),
+    msg('apim', 'learn', 'tools/call microsoft_docs_search (no token)', { title: 'APIM forwards to Microsoft Learn MCP',
+      desc: 'Backend <code>https://learn.microsoft.com/api/mcp</code>. Learn MCP needs no authentication — APIM is where access is controlled.' }),
+    msg('learn', 'apim', 'search results (streamed)', { ret: true, title: 'Learn returns documentation chunks',
+      desc: 'Titles, URLs and excerpts from learn.microsoft.com. The policy never reads the body, which keeps MCP streaming intact.' }),
+    msg('apim', 'agent', 'tool result', { ret: true, title: 'Result streams back to the agent', desc: 'The model may call <code>microsoft_docs_fetch</code> next for full pages — each call repeats steps 8–12 with a cached JWT.' }),
+    self('agent', 'Write answer with citations', { title: 'The model answers from the tool output',
+      desc: 'Instructions: answer only from Learn tools, cite pages as links, say so if nothing relevant was found.' }),
+    msg('agent', 'app', 'answer + mcp_call items', { ret: true, title: 'Foundry returns the answer and the MCP activity',
+      desc: 'Called with <code>store=False</code>. <code>app.py</code> marks the answer verified only if a successful <code>mcp_call</code> is present.' }),
+    msg('app', 'user', 'answer · links · MCP activity ✓', { ret: true, title: 'The page shows the answer', result: ['ok', 'Answered from Microsoft Learn through APIM with the agent\'s JWT'],
+      desc: 'Plus the list of MCP calls (tool, arguments, status). In APIM GatewayLogs each call is a 200 for the MCP API; in Entra sign-in logs the caller is <code>&lt;agent-name&gt;-AgentIdentity</code>.' }),
+  ], insight: '<b>Two separate identities.</b> Your token only lets you call the agent. The MCP server sees a JWT for the <b>agent identity</b> (<code>idtyp=app</code>, <code>roles=Tools.Read.All</code>) — the same for every user. No user delegation, no on-behalf-of.' },
+
+  norole: { name: 'Agent identity without the app role (403)', tokens: ['TF', 'TB', 'TA'], claimOverrides: { TA: { roles: '(empty) — Tools.Read.All not assigned' } }, steps: () => [
+    ...untilJwt(true), apimValidates(false),
+    msg('apim', 'agent', '403 · WWW-Authenticate: insufficient_scope', { ret: true, fail: true, title: 'APIM refuses the call',
+      desc: 'Valid token, wrong permissions → <b>403</b>, not 401. Microsoft Learn is never contacted.' }),
+    msg('agent', 'app', '400 tool_user_error', { ret: true, fail: true, title: 'Foundry reports a tool error', desc: '"A user error occurred while executing a tool call."' }),
+    msg('app', 'user', 'Agent identity lacks Tools.Read.All', { ret: true, fail: true, title: 'The page explains the fix',
+      result: ['fail', 'Blocked by APIM: the agent isn\'t authorized'],
+      desc: 'An Entra admin assigns <b>Tools.Read.All</b> on the <i>Learn MCP API</i> app to the agent identity once (<code>./setup.ps1</code> prints the exact Graph call). New roles reach tokens within minutes.' }),
+  ], insight: 'This is the state right after <code>setup.ps1</code> if you lack app-admin rights: Entra will hand <i>any</i> identity a token for this API, so the <b>app role</b> is the real gate. It was verified live: 4 × 403 in APIM GatewayLogs.' },
+
+  anon: { name: 'Anonymous call to APIM (401)', tokens: [], actorOverride: { user: { name: 'Any caller', ds: 'curl / unknown client' } }, steps: () => [
+    msg('user', 'apim', 'POST /learn-mcp/api/mcp (no Authorization)', { title: 'Someone calls the MCP URL directly', desc: `Target: <code>${MCP_URL}</code>` }),
+    self('apim', 'validate-azure-ad-token', { fail: true, title: 'No token, no entry', checks: [['bad', 'Authorization header present (TokenNotPresent)']],
+      desc: 'Rejected before any backend call.' }),
+    msg('apim', 'user', '401 · WWW-Authenticate: resource_metadata=…', { ret: true, fail: true, title: 'APIM returns an OAuth challenge',
+      result: ['fail', 'Microsoft Learn was never contacted through this gateway'],
+      desc: '<code>Bearer error="invalid_token", resource_metadata=".../learn-mcp/.well-known/oauth-protected-resource"</code> — the smoke test in <code>setup.ps1</code> checks exactly this.' }),
+  ], insight: 'APIM is the access control point. Learn MCP itself is public, but this governed endpoint only accepts JWTs from your tenant with the right audience and role.' },
+
+  wrongaud: { name: 'Valid token for another API (401)', tokens: ['TX'], actorOverride: { user: { name: 'Another client', ds: 'Azure CLI user' } }, steps: () => [
+    msg('user', 'entra', 'az account get-access-token', { title: 'A tenant user gets a token for Azure Resource Manager', desc: 'Perfectly valid — just for a different API.' }),
+    msg('entra', 'user', 'ARM token', { token: 'TX', ret: true, title: 'Entra issues an ARM token', desc: '' }),
+    msg('user', 'apim', 'MCP tools/call · Bearer ARM', { token: 'TX', title: 'It is replayed against the MCP URL', desc: '' }),
+    self('apim', 'validate-azure-ad-token', { token: 'TX', fail: true, title: 'Audience check fails',
+      checks: [['ok', 'Signature + issuer = your tenant'], ['bad', 'aud = &lt;mcp-app-id&gt; (got https://management.azure.com)']], desc: '' }),
+    msg('apim', 'user', '401 Unauthorized', { ret: true, fail: true, title: 'Rejected at the gateway', result: ['fail', 'Tokens are only accepted for this API'], desc: '' }),
+  ], insight: 'The audience (<code>aud</code>) binds a token to one API, so a token stolen from another service is useless here.' },
+};
+
+const GROUPS = {
+  main: { label: 'Agent identity → APIM → Microsoft Learn MCP', heading: 'Agent JWT: Foundry agent → API Management → Microsoft Learn MCP',
+    sub: 'learn-mcp-agent simulation · the agent authenticates with its own JWT (agent identity, app-only) · no user delegation, no on-behalf-of' },
+};
+for (const s of Object.values(SCENARIOS)) s.group = 'main';
+
+// ---------- state ----------
+const $ = id => document.getElementById(id);
+const svg = $('diagram');
+const SVGNS = 'http://www.w3.org/2000/svg';
+let scenarioKey = 'happy', steps = [], shown = 0, playing = false, generation = 0;
+
+function el(name, attrs = {}, parent = svg) {
+  const node = document.createElementNS(SVGNS, name);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  parent.appendChild(node);
+  return node;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const speed = () => parseFloat($('speed').value);
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function stepColor(s) { return s.fail ? COLORS.bad : (s.token ? COLORS[s.token] : COLORS.data); }
+
+// ---------- static parts ----------
+function renderLanes() {
+  const over = SCENARIOS[scenarioKey].actorOverride || {};
+  $('lanes').innerHTML = ACTORS.map(a => {
+    const o = { ...a, ...(over[a.id] || {}) };
+    return `<div class="lane-head" id="lh-${a.id}"><div class="ico" style="background:${a.color}">${a.ico}</div>` +
+      `<div class="nm">${o.name}</div><div class="ds">${o.ds}</div></div>`;
+  }).join('');
+}
+
+function renderLegend() {
+  const items = [...SCENARIOS[scenarioKey].tokens.map(k => [k, LEGEND[k]]), ['data', 'data / no token'], ['bad', 'rejected']];
+  $('legend').innerHTML = items.map(([k, t]) => `<span><i class="sw" style="background:${COLORS[k]}"></i>${t}</span>`).join('') +
+    '<span>— solid: request · - - dashed: response</span>';
+}
+
+function renderProgress() {
+  $('progress').innerHTML = steps.map((s, i) => {
+    const cls = i === shown - 1 ? 'cur' : i < shown - 1 ? (s.fail ? 'fail' : 'done') : '';
+    return `<button class="${cls}" data-i="${i}" aria-label="Go to step ${i + 1}">${i + 1}</button>`;
+  }).join('');
+}
+
+function resetSvg() {
+  const h = TOP + steps.length * ROW + 30;
+  svg.setAttribute('viewBox', `0 0 ${W} ${h}`);
+  svg.innerHTML = '';
+  const defs = el('defs');
+  for (const [k, c] of Object.entries(COLORS)) {
+    const m = el('marker', { id: `arr-${k}`, viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' }, defs);
+    el('path', { d: 'M0,0 L10,5 L0,10 z', fill: c }, m);
+  }
+  for (const a of ACTORS) el('line', { x1: laneX(a.id), y1: 0, x2: laneX(a.id), y2: h, stroke: '#30363d', 'stroke-dasharray': '4 6' });
+}
+
+// ---------- drawing a step ----------
+function colorKey(s) { return s.fail ? 'bad' : (s.token || 'data'); }
+
+async function drawStep(s, i, animate, gen) {
+  const y = TOP + i * ROW + 26;
+  const color = stepColor(s);
+  const g = el('g');
+  el('text', { x: 8, y: y + 4, fill: '#6e7681', 'font-size': 12 }, g).textContent = i + 1;
+
+  if (s.type === 'self') {
+    const x = laneX(s.from), w = 210, h = 36;
+    const box = el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 7, fill: '#1c2330', stroke: color, 'stroke-width': 1.8 }, g);
+    const t = el('text', { x, y: y + 5, fill: '#e6edf3', 'font-size': 14, 'text-anchor': 'middle' }, g);
+    t.textContent = (s.fail ? '✗ ' : '⚙ ') + s.label;
+    if (animate && !reduceMotion) {
+      g.style.opacity = 0;
+      for (let k = 1; k <= 10; k++) { if (gen !== generation) return; g.style.opacity = k / 10; await sleep(35 / speed()); }
+      for (let k = 0; k < 2; k++) {
+        if (gen !== generation) return;
+        box.setAttribute('stroke-width', 3.5); await sleep(220 / speed());
+        box.setAttribute('stroke-width', 1.8); await sleep(180 / speed());
+      }
+    }
+    return;
+  }
+
+  const x1 = laneX(s.from), x2 = laneX(s.to);
+  const dir = Math.sign(x2 - x1);
+  const xs = x1 + dir * 6, xe = x2 - dir * 6;
+  const line = el('line', { x1: xs, y1: y, x2: xs, y2: y, stroke: color, 'stroke-width': 2.2,
+    'stroke-dasharray': s.ret ? '7 5' : 'none', 'marker-end': `url(#arr-${colorKey(s)})` }, g);
+  const label = el('text', { x: (x1 + x2) / 2, y: y - 10, fill: '#c9d1d9', 'font-size': 14, 'text-anchor': 'middle',
+    stroke: '#0d1117', 'stroke-width': 4, 'paint-order': 'stroke' }, g);
+  label.textContent = s.label;
+
+  const chipText = s.token ? (CHIP[s.token] || s.token) : (s.fail ? '!' : '{ }');
+  const chip = el('g', {}, g);
+  el('rect', { x: -21, y: -11, width: 42, height: 22, rx: 11, fill: color }, chip);
+  const ct = el('text', { x: 0, y: 4.5, fill: '#0d1117', 'font-size': 12, 'font-weight': 700, 'text-anchor': 'middle' }, chip);
+  ct.textContent = chipText;
+
+  if (animate && !reduceMotion) {
+    label.style.opacity = 0;
+    const dur = Math.max(450, Math.abs(xe - xs) * 1.6) / speed();
+    const start = performance.now();
+    await new Promise(resolve => {
+      function frame(now) {
+        if (gen !== generation) return resolve();
+        const p = Math.min(1, (now - start) / dur);
+        const e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        const x = xs + (xe - xs) * e;
+        line.setAttribute('x2', x);
+        chip.setAttribute('transform', `translate(${x},${y})`);
+        label.style.opacity = Math.min(1, p * 2);
+        p < 1 ? requestAnimationFrame(frame) : resolve();
+      }
+      requestAnimationFrame(frame);
+    });
+    if (gen !== generation) return;
+  }
+  line.setAttribute('x2', xe);
+  chip.setAttribute('transform', `translate(${x2 - dir * 34},${y + 17})`);
+  chip.setAttribute('opacity', 0.95);
+  if (s.fail) el('text', { x: x2 + (dir > 0 ? 10 : -22), y: y + 5, fill: COLORS.bad, 'font-size': 16, 'font-weight': 700 }, g).textContent = '✗';
+}
+
+// ---------- side panel ----------
+function tokenState(id) {
+  const issuedAt = steps.findIndex(s => s.token === id);
+  if (issuedAt < 0 || shown - 1 < issuedAt) return 'pending';
+  return steps[shown - 1] && steps[shown - 1].token === id ? 'active' : 'issued';
+}
+
+function renderPanel() {
+  const sc = SCENARIOS[scenarioKey];
+  const s = steps[shown - 1];
+  document.querySelectorAll('.lane-head').forEach(h => h.classList.remove('active'));
+  if (!s) {
+    $('stepno').textContent = `${sc.name} · ${steps.length} steps`;
+    $('title').textContent = 'Press Play (or →) to start';
+    $('desc').innerHTML = 'Each arrow is one HTTP call. The coloured chip shows which token travels on it. The panel on the right decodes that token.';
+    $('checks').innerHTML = ''; $('result').innerHTML = '';
+  } else {
+    $('stepno').textContent = `${sc.name} · step ${shown} of ${steps.length}`;
+    $('title').textContent = s.title || s.label;
+    $('desc').innerHTML = s.desc || '';
+    $('checks').innerHTML = (s.checks || []).map(([k, t]) => `<li class="${k}">${t}</li>`).join('');
+    $('result').innerHTML = s.result ? `<div class="result ${s.result[0]}">${s.result[1]}</div>` : '';
+    $(`lh-${s.from}`).classList.add('active'); $(`lh-${s.to}`).classList.add('active');
+  }
+  const ids = sc.tokens;
+  $('tokens').innerHTML = ids.length ? ids.map(id => {
+    const t = TOKENS[id], st = tokenState(id);
+    const note = (sc.tokenNotes || {})[id];
+    const over = (sc.claimOverrides || {})[id] || {};
+    const sameAll = (sc.group || 'obo') === 'obo';
+    const label = st === 'pending' ? 'not issued yet' : st === 'active' ? 'in flight' : (note || 'issued');
+    const rows = t.claims.map(([k, v, flag]) => {
+      if (k in over) [v, flag] = [over[k], 'notyou'];
+      const showSame = flag === 'same' && sameAll;
+      return `<tr class="${flag && (flag !== 'same' || sameAll) ? flag : ''}"><td>${k}</td><td>${v}${showSame ? ' · same on every token' : ''}</td></tr>`;
+    }).join('');
+    return `<div class="tok ${st}" style="--tc:${COLORS[id]}"><div class="tok-h"><span class="chip" style="background:${COLORS[id]}">${CHIP[id] || id}</span>` +
+      `<span class="nm">${t.name}</span><span class="st">${label}</span></div>` +
+      `<table class="claims"><tr><td>how</td><td class="how">${t.how}</td></tr>${rows}</table></div>`;
+  }).join('') : '<div class="sub">No token in this scenario — that is the point.</div>';
+  $('insight').innerHTML = sc.insight;
+  renderProgress();
+  $('prev').disabled = shown === 0;
+  $('next').disabled = shown >= steps.length;
+  $('play').textContent = playing ? '❚❚ Pause' : (shown >= steps.length ? '↻ Replay' : '▶ Play');
+}
+
+function scrollTo(i) {
+  const wrap = $('wrap');
+  const scale = svg.clientWidth / W;
+  const y = (TOP + i * ROW + 26) * scale;
+  if (y > wrap.scrollTop + wrap.clientHeight - 60 || y < wrap.scrollTop + 20) wrap.scrollTo({ top: Math.max(0, y - wrap.clientHeight / 2), behavior: reduceMotion ? 'auto' : 'smooth' });
+}
+
+// ---------- navigation ----------
+async function next(animate = true) {
+  if (shown >= steps.length) return false;
+  const gen = generation;
+  const i = shown;
+  shown++;
+  renderPanel();
+  scrollTo(i);
+  await drawStep(steps[i], i, animate, gen);
+  return gen === generation;
+}
+
+function jump(count) {
+  generation++;
+  playing = false;
+  resetSvg();
+  shown = 0;
+  for (let i = 0; i < count; i++) { drawStep(steps[i], i, false, generation); shown++; }
+  renderPanel();
+  if (count) scrollTo(count - 1);
+}
+
+async function play() {
+  if (shown >= steps.length) jump(0);
+  playing = true;
+  renderPanel();
+  const gen = generation;
+  while (playing && gen === generation && shown < steps.length) {
+    const ok = await next(true);
+    if (!ok || !playing) break;
+    await sleep(1100 / speed());
+  }
+  if (gen === generation) { playing = false; renderPanel(); }
+}
+
+function loadScenario(key) {
+  scenarioKey = key;
+  steps = SCENARIOS[key].steps();
+  const grp = GROUPS[SCENARIOS[key].group || 'obo'];
+  $('heading').textContent = grp.heading;
+  $('subheading').innerHTML = grp.sub;
+  renderLanes();
+  renderLegend();
+  jump(0);
+}
+
+// ---------- wiring ----------
+$('scenario').innerHTML = Object.entries(GROUPS).map(([g, grp]) =>
+  `<optgroup label="${grp.label}">` +
+  Object.entries(SCENARIOS).filter(([, v]) => (v.group || 'obo') === g).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('') +
+  '</optgroup>').join('');
+$('scenario').addEventListener('change', e => loadScenario(e.target.value));
+$('play').addEventListener('click', () => { if (playing) { playing = false; renderPanel(); } else play(); });
+$('next').addEventListener('click', () => { playing = false; next(true); });
+$('prev').addEventListener('click', () => jump(Math.max(0, shown - 1)));
+$('reset').addEventListener('click', () => jump(0));
+$('progress').addEventListener('click', e => { const b = e.target.closest('button'); if (b) jump(Number(b.dataset.i) + 1); });
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  if (e.key === ' ') { e.preventDefault(); $('play').click(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); $('next').click(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); $('prev').click(); }
+  else if (e.key === 'r' || e.key === 'R') $('reset').click();
+});
+
+loadScenario('happy');
+// Keep lane headers aligned with the lifelines, which sit left of the diagram's scrollbar.
+function alignLanes() { const w = $('wrap'); $('lanes').style.paddingRight = `${w.offsetWidth - w.clientWidth}px`; }
+window.addEventListener('resize', alignLanes);
+alignLanes();
+</script>
+</body>
+</html>

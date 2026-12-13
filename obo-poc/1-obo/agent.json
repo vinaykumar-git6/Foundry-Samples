@@ -1,0 +1,16 @@
+{
+  "definition": {
+    "kind": "prompt",
+    "model": "gpt-5.2",
+    "instructions": "Use the Microsoft Learn tools to answer Microsoft and Azure questions. Always cite the Learn URL.",
+    "tools": [
+      {
+        "type": "mcp",
+        "server_label": "learn_toolbox",
+        "server_url": "${PROJ}/toolboxes/${TOOLBOX_NAME}/versions/1/mcp?api-version=v1",
+        "project_connection_id": "${TOOLBOX_CONNECTION_NAME}",
+        "require_approval": "never"
+      }
+    ]
+  }
+}

@@ -1,0 +1,336 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<con:soapui-project activeEnvironment="Default" name="Learn MCP JWT" resourceRoot="" soapui-version="5.9.1" abortOnError="false" runType="SEQUENTIAL" xmlns:con="http://eviware.com/soapui/config">
+  <con:description>Gets a Microsoft Entra JWT for the Learn MCP API with an existing public client app (project property ClientId; browser sign-in, authorization code + PKCE, no secret) and calls the Learn MCP server in API Management with it. Run soapui/setup-obo-client.ps1 once first: it adds and consents the tools.read permission and writes Learn-MCP-JWT-soapui-project.local.xml (gitignored) with the project properties filled in. Open that copy; this file keeps empty values. The token is kept in the run context only and is never saved in this file.</con:description>
+  <con:settings/>
+  <con:interface xsi:type="con:RestService" wadlVersion="http://wadl.dev.java.net/2009/02" name="Microsoft Entra ID" type="rest" basePath="/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <con:description>OAuth 2.0 v2.0 token endpoint of the tenant (endpoint = https://login.microsoftonline.com/${#Project#TenantId}).</con:description>
+    <con:settings/>
+    <con:definitionCache type="TEXT"/>
+    <con:endpoints>
+      <con:endpoint>https://login.microsoftonline.com/${#Project#TenantId}</con:endpoint>
+    </con:endpoints>
+    <con:resource name="token" path="oauth2/v2.0/token">
+      <con:settings/>
+      <con:parameters/>
+      <con:method name="Redeem authorization code" method="POST">
+        <con:settings/>
+        <con:parameters/>
+        <con:request name="Redeem authorization code" mediaType="application/x-www-form-urlencoded" postQueryString="false">
+          <con:settings/>
+          <con:endpoint>https://login.microsoftonline.com/${#Project#TenantId}</con:endpoint>
+          <con:request><![CDATA[grant_type=authorization_code&client_id=${#Project#ClientId}&code=${authCodeEncoded}&redirect_uri=${redirectUriEncoded}&code_verifier=${codeVerifier}&scope=${scopeEncoded}]]></con:request>
+          <con:credentials>
+            <con:authType>No Authorization</con:authType>
+          </con:credentials>
+          <con:jmsConfig JMSDeliveryMode="PERSISTENT"/>
+          <con:jmsPropertyConfig/>
+          <con:parameters/>
+        </con:request>
+      </con:method>
+    </con:resource>
+  </con:interface>
+  <con:interface xsi:type="con:RestService" wadlVersion="http://wadl.dev.java.net/2009/02" name="API Management (Learn MCP)" type="rest" basePath="/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <con:description>Microsoft Learn MCP server published in API Management; the policy requires a JWT with aud = the Learn MCP API app and scp tools.read or roles Tools.Read.All.</con:description>
+    <con:settings/>
+    <con:definitionCache type="TEXT"/>
+    <con:endpoints>
+      <con:endpoint>${#Project#ApimGatewayUrl}</con:endpoint>
+    </con:endpoints>
+    <con:resource name="mcp" path="learn-mcp/api/mcp">
+      <con:settings/>
+      <con:parameters/>
+      <con:method name="MCP JSON-RPC" method="POST">
+        <con:settings/>
+        <con:parameters/>
+        <con:request name="tools/list" mediaType="application/json" postQueryString="false">
+          <con:settings>
+            <con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment xmlns:con="http://eviware.com/soapui/config">
+  &lt;con:entry key="Accept" value="application/json, text/event-stream"/>
+  &lt;con:entry key="Authorization" value="Bearer ${accessToken}"/>
+&lt;/xml-fragment></con:setting>
+          </con:settings>
+          <con:endpoint>${#Project#ApimGatewayUrl}</con:endpoint>
+          <con:request><![CDATA[{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}]]></con:request>
+          <con:credentials>
+            <con:authType>No Authorization</con:authType>
+          </con:credentials>
+          <con:jmsConfig JMSDeliveryMode="PERSISTENT"/>
+          <con:jmsPropertyConfig/>
+          <con:parameters/>
+        </con:request>
+      </con:method>
+    </con:resource>
+  </con:interface>
+  <con:testSuite name="Learn MCP JWT">
+    <con:description>Run a whole test case (not single steps): steps pass the code and token to each other through the run context.</con:description>
+    <con:settings/>
+    <con:runType>SEQUENTIAL</con:runType>
+    <con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Get JWT (browser sign-in)" searchProperties="true">
+      <con:description>1) opens the Microsoft sign-in page for the client app (ClientId) and catches the redirect on http://localhost:&lt;random port&gt;, 2) redeems the code (PKCE, no secret) for a JWT, 3) decodes and checks its claims (optionally copies it to the clipboard), 4) calls MCP tools/list through API Management with it.</con:description>
+      <con:settings/>
+      <con:testStep type="groovy" name="Sign in (browser)">
+        <con:settings/>
+        <con:config>
+          <script><![CDATA[import com.sun.net.httpserver.HttpHandler
+import com.sun.net.httpserver.HttpServer
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+def tenant = context.expand('${#Project#TenantId}').trim()
+def clientId = context.expand('${#Project#ClientId}').trim()
+assert clientId ==~ /[0-9a-fA-F-]{36}/ : 'Project property ClientId is empty. Run soapui/setup-obo-client.ps1 and open Learn-MCP-JWT-soapui-project.local.xml.'
+def scope = context.expand('${#Project#Scope}').trim()
+def loginHint = context.expand('${#Project#LoginHint}').trim()
+def timeoutText = context.expand('${#TestCase#SignInTimeoutSeconds}').trim()
+int timeout = timeoutText ? timeoutText as int : 300
+
+// PKCE (RFC 7636) and state: random per run, never saved
+def b64 = Base64.urlEncoder.withoutPadding()
+def random = new SecureRandom()
+byte[] bytes = new byte[32]
+random.nextBytes(bytes); def verifier = b64.encodeToString(bytes)
+random.nextBytes(bytes); def state = b64.encodeToString(bytes)
+def challenge = b64.encodeToString(MessageDigest.getInstance('SHA-256').digest(verifier.getBytes('US-ASCII')))
+
+// One-shot listener on the loopback address. The client app is registered with redirect http://localhost;
+// Entra accepts any port on a localhost redirect for public clients.
+def received = [:]
+def done = new CountDownLatch(1)
+HttpHandler handler = { exchange ->
+    def query = exchange.requestURI.rawQuery ?: ''
+    def params = query.tokenize('&').collectEntries { pair ->
+        def kv = pair.split('=', 2)
+        [(URLDecoder.decode(kv[0], 'UTF-8')): kv.length > 1 ? URLDecoder.decode(kv[1], 'UTF-8') : '']
+    }
+    if (!params.code && !params.error) { exchange.sendResponseHeaders(404, -1); exchange.close(); return }
+    received.putAll(params)
+    def ok = params.code && params.state == state
+    def text = ok ? 'Signed in. You can close this tab and return to SoapUI.' : 'Sign-in failed: ' + (params.error ?: 'state mismatch').replaceAll(/[^\w .-]/, '')
+    byte[] body = "<!doctype html><title>SoapUI sign-in</title><p style='font:16px sans-serif'>${text}</p>".getBytes('UTF-8')
+    exchange.responseHeaders.add('Content-Type', 'text/html; charset=utf-8')
+    exchange.sendResponseHeaders(200, body.length)
+    exchange.responseBody.withStream { it.write(body) }
+    done.countDown()
+} as HttpHandler
+
+def servers = [HttpServer.create(new InetSocketAddress(InetAddress.getByName('127.0.0.1'), 0), 0)]
+int port = servers[0].address.port
+try { servers << HttpServer.create(new InetSocketAddress(InetAddress.getByName('::1'), port), 0) } catch (ignored) { }
+servers.each { it.createContext('/', handler); it.start() }
+def redirectUri = "http://localhost:${port}"
+
+try {
+    def query = [client_id: clientId, response_type: 'code', redirect_uri: redirectUri, response_mode: 'query', scope: scope,
+                 state: state, code_challenge: challenge, code_challenge_method: 'S256']
+    if (loginHint) { query.login_hint = loginHint }
+    def url = "https://login.microsoftonline.com/${tenant}/oauth2/v2.0/authorize?" +
+        query.collect { k, v -> k + '=' + URLEncoder.encode(v as String, 'UTF-8') }.join('&')
+    log.info "Waiting up to ${timeout}s for sign-in on ${redirectUri} ..."
+    try { java.awt.Desktop.desktop.browse(new URI(url)) }
+    catch (e) { log.info "Open this URL in a browser and sign in (${e.class.simpleName}): ${url}" }
+    if (!done.await(timeout, TimeUnit.SECONDS)) { throw new Exception("No sign-in within ${timeout}s. Run the test case again.") }
+}
+finally { servers.each { it.stop(0) } }
+
+if (received.error) { throw new Exception("Sign-in failed: ${received.error}: ${received.error_description}") }
+if (received.state != state) { throw new Exception('The state returned by Entra does not match: response ignored.') }
+context.setProperty('authCodeEncoded', URLEncoder.encode(received.code as String, 'UTF-8'))
+context.setProperty('redirectUriEncoded', URLEncoder.encode(redirectUri, 'UTF-8'))
+context.setProperty('codeVerifier', verifier)
+context.setProperty('scopeEncoded', URLEncoder.encode(scope, 'UTF-8'))
+log.info 'Signed in: authorization code received.']]></script>
+        </con:config>
+      </con:testStep>
+      <con:testStep type="restrequest" name="Redeem authorization code">
+        <con:settings/>
+        <con:config service="Microsoft Entra ID" resourcePath="/oauth2/v2.0/token" methodName="Redeem authorization code" xsi:type="con:RestRequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+          <con:restRequest name="Redeem authorization code" mediaType="application/x-www-form-urlencoded" postQueryString="false">
+            <con:settings/>
+            <con:endpoint>https://login.microsoftonline.com/${#Project#TenantId}</con:endpoint>
+            <con:request><![CDATA[grant_type=authorization_code&client_id=${#Project#ClientId}&code=${authCodeEncoded}&redirect_uri=${redirectUriEncoded}&code_verifier=${codeVerifier}&scope=${scopeEncoded}]]></con:request>
+            <con:assertion type="Valid HTTP Status Codes" name="HTTP 200">
+              <con:configuration>
+                <codes>200</codes>
+              </con:configuration>
+            </con:assertion>
+            <con:assertion type="Simple Contains" name="Has access_token">
+              <con:configuration>
+                <token>"access_token"</token>
+                <ignoreCase>false</ignoreCase>
+                <useRegEx>false</useRegEx>
+              </con:configuration>
+            </con:assertion>
+            <con:credentials>
+              <con:authType>No Authorization</con:authType>
+            </con:credentials>
+            <con:jmsConfig JMSDeliveryMode="PERSISTENT"/>
+            <con:jmsPropertyConfig/>
+            <con:parameters/>
+          </con:restRequest>
+        </con:config>
+      </con:testStep>
+      <con:testStep type="groovy" name="Decode JWT claims">
+        <con:settings/>
+        <con:config>
+          <script><![CDATA[import groovy.json.JsonSlurper
+
+def text = context.expand('${Redeem authorization code#Response}')
+def response = text ? new JsonSlurper().parseText(text) : [:]
+assert response.access_token : "No access_token: ${response.error} ${response.error_description}"
+def token = response.access_token as String
+context.setProperty('accessToken', token)
+['authCodeEncoded', 'codeVerifier'].each { context.removeProperty(it) }
+
+def parts = token.split('\\.')
+assert parts.length == 3 : 'The access token is not a JWT.'
+def claims = new JsonSlurper().parseText(new String(Base64.urlDecoder.decode(parts[1]), 'UTF-8'))
+def scopes = (claims.scp ?: '').tokenize(' ')
+def roles = claims.roles ?: []
+def when = { s -> new Date((s as long) * 1000L).format('yyyy-MM-dd HH:mm:ss zzz') }
+
+log.info "JWT ${token.take(10)}... (${token.length()} chars, not logged in full)"
+log.info "  aud   ${claims.aud}"
+log.info "  iss   ${claims.iss}"
+log.info "  tid   ${claims.tid}"
+log.info "  ver   ${claims.ver}"
+log.info "  azp   ${claims.azp} (the client app)"
+log.info "  oid   ${claims.oid}  upn/name: ${claims.upn ?: claims.preferred_username ?: ''} ${claims.name ?: ''}"
+log.info "  scp   ${claims.scp ?: '-'}   roles ${roles ?: '-'}   idtyp ${claims.idtyp ?: 'user'}"
+log.info "  exp   ${when(claims.exp)}"
+
+def apiAppId = context.expand('${#Project#ApiAppId}')
+def apiUri = context.expand('${#Project#ApiAppIdUri}')
+assert claims.aud in [apiAppId, apiUri] : "Audience ${claims.aud} is not the Learn MCP API: APIM would answer 401"
+assert claims.tid == context.expand('${#Project#TenantId}') : "Token is from tenant ${claims.tid}: APIM would answer 401"
+assert ('tools.read' in scopes) || ('Tools.Read.All' in roles) : 'No tools.read scope and no Tools.Read.All role: APIM would answer 403'
+assert (claims.exp as long) * 1000L > System.currentTimeMillis() : 'The token has expired'
+
+if (context.expand('${#TestCase#CopyTokenToClipboard}').toBoolean()) {
+    try {
+        java.awt.Toolkit.defaultToolkit.systemClipboard.setContents(new java.awt.datatransfer.StringSelection(token), null)
+        log.info 'The full token is on the clipboard (paste it into jwt.ms to inspect it). Valid until ' + when(claims.exp)
+    } catch (e) { log.info "Clipboard not available (${e.class.simpleName})" }
+}]]></script>
+        </con:config>
+      </con:testStep>
+      <con:testStep type="restrequest" name="Call MCP tools/list with the JWT">
+        <con:settings/>
+        <con:config service="API Management (Learn MCP)" resourcePath="/learn-mcp/api/mcp" methodName="MCP JSON-RPC" xsi:type="con:RestRequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+          <con:restRequest name="Call MCP tools/list with the JWT" mediaType="application/json" postQueryString="false">
+            <con:settings>
+              <con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment xmlns:con="http://eviware.com/soapui/config">
+  &lt;con:entry key="Accept" value="application/json, text/event-stream"/>
+  &lt;con:entry key="Authorization" value="Bearer ${accessToken}"/>
+&lt;/xml-fragment></con:setting>
+            </con:settings>
+            <con:endpoint>${#Project#ApimGatewayUrl}</con:endpoint>
+            <con:request><![CDATA[{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}]]></con:request>
+            <con:assertion type="Valid HTTP Status Codes" name="HTTP 200 (APIM accepted the JWT)">
+              <con:configuration>
+                <codes>200</codes>
+              </con:configuration>
+            </con:assertion>
+            <con:assertion type="Simple Contains" name="Lists microsoft_docs_search">
+              <con:configuration>
+                <token>microsoft_docs_search</token>
+                <ignoreCase>false</ignoreCase>
+                <useRegEx>false</useRegEx>
+              </con:configuration>
+            </con:assertion>
+            <con:credentials>
+              <con:authType>No Authorization</con:authType>
+            </con:credentials>
+            <con:jmsConfig JMSDeliveryMode="PERSISTENT"/>
+            <con:jmsPropertyConfig/>
+            <con:parameters/>
+          </con:restRequest>
+        </con:config>
+      </con:testStep>
+      <con:properties>
+        <con:property>
+          <con:name>CopyTokenToClipboard</con:name>
+          <con:value>true</con:value>
+        </con:property>
+        <con:property>
+          <con:name>SignInTimeoutSeconds</con:name>
+          <con:value>300</con:value>
+        </con:property>
+      </con:properties>
+      <con:reportParameters/>
+    </con:testCase>
+    <con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="APIM rejects a call without a token" searchProperties="true">
+      <con:description>Negative check: the same MCP call without Authorization must get 401 from API Management (no sign-in needed).</con:description>
+      <con:settings/>
+      <con:testStep type="restrequest" name="Call MCP tools/list without a token">
+        <con:settings/>
+        <con:config service="API Management (Learn MCP)" resourcePath="/learn-mcp/api/mcp" methodName="MCP JSON-RPC" xsi:type="con:RestRequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+          <con:restRequest name="Call MCP tools/list without a token" mediaType="application/json" postQueryString="false">
+            <con:settings>
+              <con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment xmlns:con="http://eviware.com/soapui/config">
+  &lt;con:entry key="Accept" value="application/json, text/event-stream"/>
+&lt;/xml-fragment></con:setting>
+            </con:settings>
+            <con:endpoint>${#Project#ApimGatewayUrl}</con:endpoint>
+            <con:request><![CDATA[{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}]]></con:request>
+            <con:assertion type="Valid HTTP Status Codes" name="HTTP 401">
+              <con:configuration>
+                <codes>401</codes>
+              </con:configuration>
+            </con:assertion>
+            <con:credentials>
+              <con:authType>No Authorization</con:authType>
+            </con:credentials>
+            <con:jmsConfig JMSDeliveryMode="PERSISTENT"/>
+            <con:jmsPropertyConfig/>
+            <con:parameters/>
+          </con:restRequest>
+        </con:config>
+      </con:testStep>
+      <con:properties/>
+      <con:reportParameters/>
+    </con:testCase>
+    <con:properties/>
+    <con:reportParameters/>
+  </con:testSuite>
+  <con:requirements/>
+  <con:properties>
+    <con:property>
+      <con:name>TenantId</con:name>
+      <con:value></con:value>
+    </con:property>
+    <con:property>
+      <con:name>ClientId</con:name>
+      <con:value></con:value>
+    </con:property>
+    <con:property>
+      <con:name>LoginHint</con:name>
+      <con:value></con:value>
+    </con:property>
+    <con:property>
+      <con:name>ApiAppId</con:name>
+      <con:value></con:value>
+    </con:property>
+    <con:property>
+      <con:name>ApiAppIdUri</con:name>
+      <con:value></con:value>
+    </con:property>
+    <con:property>
+      <con:name>Scope</con:name>
+      <con:value></con:value>
+    </con:property>
+    <con:property>
+      <con:name>ApimGatewayUrl</con:name>
+      <con:value></con:value>
+    </con:property>
+  </con:properties>
+  <con:wssContainer/>
+  <con:databaseConnectionContainer/>
+  <con:oAuth2ProfileContainer/>
+  <con:reporting>
+    <con:xmlTemplates/>
+    <con:parameters/>
+  </con:reporting>
+  <con:sensitiveInformation/>
+</con:soapui-project>

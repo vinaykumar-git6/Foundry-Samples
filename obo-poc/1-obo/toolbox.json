@@ -1,0 +1,13 @@
+{
+  "description": "Microsoft Learn MCP through APIM, called on behalf of the signed-in user",
+  "tools": [
+    {
+      "type": "mcp",
+      "server_label": "microsoft_learn",
+      "server_url": "${APIM_MCP_URL}",
+      "project_connection_id": "${OBO_CONNECTION_NAME}",
+      "require_approval": "never",
+      "description": "Search and fetch official Microsoft Learn documentation"
+    }
+  ]
+}

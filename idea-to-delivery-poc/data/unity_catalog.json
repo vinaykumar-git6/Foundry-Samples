@@ -1,0 +1,66 @@
+{
+  "_comment": "Mock Unity Catalog metadata and group grants. Fictional data for the prototype only.",
+  "users": {
+    "ops.analyst@example.com": ["grp_ops_analysts", "grp_cx_readers"],
+    "finance.analyst@example.com": ["grp_finance"],
+    "new.joiner@example.com": []
+  },
+  "assets": [
+    {
+      "full_name": "metrics.customer.nps",
+      "kind": "metric_view",
+      "certified": true,
+      "description": "Certified Net Promoter Score: (% promoters 9-10) - (% detractors 0-6). Dimensions: route, cabin, touchpoint, month.",
+      "tags": ["nps", "net promoter score", "customer", "experience", "survey", "cx"],
+      "allowed_groups": ["grp_cx_readers", "grp_finance"]
+    },
+    {
+      "full_name": "gold.customer.survey_responses",
+      "kind": "table",
+      "certified": true,
+      "description": "Post-flight customer survey responses with score 0-10, free-text comment, route, cabin and flight date.",
+      "tags": ["survey", "nps", "customer", "feedback", "cx"],
+      "allowed_groups": ["grp_cx_readers"]
+    },
+    {
+      "full_name": "gold.operations.flight_punctuality",
+      "kind": "table",
+      "certified": true,
+      "description": "On-time performance per flight leg: scheduled vs actual departure/arrival, delay minutes and delay codes.",
+      "tags": ["operations", "otp", "punctuality", "delay", "flight"],
+      "allowed_groups": ["grp_ops_analysts"]
+    },
+    {
+      "full_name": "metrics.operations.on_time_performance",
+      "kind": "metric_view",
+      "certified": true,
+      "description": "Certified OTP: share of flights departing within 15 minutes of schedule, by route and month.",
+      "tags": ["operations", "otp", "punctuality", "on time", "performance"],
+      "allowed_groups": ["grp_ops_analysts", "grp_finance"]
+    },
+    {
+      "full_name": "silver.customer.complaints",
+      "kind": "table",
+      "certified": false,
+      "description": "Customer complaint cases from the contact centre with category, route and resolution status. Contains free text.",
+      "tags": ["complaints", "customer", "contact centre", "cx", "feedback"],
+      "allowed_groups": ["grp_cx_readers"]
+    },
+    {
+      "full_name": "metrics.finance.total_revenue",
+      "kind": "metric_view",
+      "certified": true,
+      "description": "Certified total revenue (passenger + ancillary) in USD by route, cabin and month.",
+      "tags": ["revenue", "finance", "sales", "ancillary"],
+      "allowed_groups": ["grp_finance"]
+    },
+    {
+      "full_name": "gold.finance.revenue_daily",
+      "kind": "table",
+      "certified": true,
+      "description": "Daily revenue per flight and cabin, including ancillary sales.",
+      "tags": ["revenue", "finance", "daily", "ancillary"],
+      "allowed_groups": ["grp_finance"]
+    }
+  ]
+}

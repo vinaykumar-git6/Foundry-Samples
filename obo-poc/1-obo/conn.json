@@ -1,0 +1,9 @@
+{
+  "properties": {
+    "category": "RemoteTool",
+    "target": "${APIM_MCP_URL}",
+    "authType": "AgentOnBehalfOfUser",
+    "scopes": [ "${APIM_MCP_URL}/tools.read" ],
+    "metadata": { "type": "generic_mcp" }
+  }
+}

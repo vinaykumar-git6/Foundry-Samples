@@ -1,0 +1,12 @@
+.env
+.venv/
+**/__pycache__/
+.pytest_cache/
+runs/
+tests/
+infra/
+README.md
+ARCHITECTURE.md
+cli.py
+deploy.ps1
+requirements-dev.txt

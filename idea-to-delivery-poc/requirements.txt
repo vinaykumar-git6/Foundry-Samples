@@ -1,0 +1,12 @@
+agent-framework-core==1.24.0
+agent-framework-foundry==1.16.0
+agent-framework-durabletask==1.0.0
+durabletask==1.13.0
+durabletask-azuremanaged==1.13.0
+mcp==2.3.0
+tenacity>=9,<10
+azure-identity==1.27.0
+azure-storage-blob>=12.31,<13
+fastapi>=0.120,<1
+uvicorn[standard]>=0.54,<1
+python-dotenv>=1,<2

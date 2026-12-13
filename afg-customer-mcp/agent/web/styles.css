@@ -1,0 +1,30 @@
+:root { --brand: #8a6d3b; --ink: #1f2328; --muted: #656d76; --line: #d8dee4; --ok: #1a7f37; --warn: #9a6700; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: #f6f8fa; }
+header { background: linear-gradient(90deg, #3d2f1a, var(--brand)); color: #fff; padding: 18px 32px; }
+header h1 { margin: 0; font-size: 22px; }
+.flow { margin: 4px 0 0; opacity: .9; font-size: 13px; }
+.flow a { color: #fff; }
+main { max-width: 920px; margin: 24px auto; padding: 0 16px; display: grid; gap: 16px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px 20px; }
+.card h2 { margin: 0; font-size: 16px; }
+.card h3 { font-size: 14px; margin: 16px 0 6px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.muted { color: var(--muted); }
+button { background: var(--brand); color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; cursor: pointer; font: inherit; }
+button.secondary { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+button:disabled { opacity: .6; cursor: wait; }
+.chip { background: #f3efe6; color: var(--ink); border: 1px solid #e4dccb; padding: 4px 10px; font-size: 13px; }
+.samples { display: flex; gap: 6px; flex-wrap: wrap; }
+textarea { width: 100%; margin: 12px 0 8px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; resize: vertical; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+caption { text-align: left; color: var(--muted); padding-bottom: 6px; }
+th, td { text-align: left; border-top: 1px solid var(--line); padding: 4px 8px; vertical-align: top; word-break: break-all; }
+th { width: 200px; color: var(--muted); font-weight: 600; }
+#answer { white-space: pre-wrap; margin-top: 8px; }
+.badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); }
+.badge.ok { color: var(--ok); border-color: var(--ok); }
+.badge.warn { color: var(--warn); border-color: var(--warn); }
+.tool { font-family: Consolas, monospace; font-size: 13px; font-weight: 600; }
+pre { background: #f6f8fa; border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-all; margin: 4px 0 10px; }
+pre.error { color: #cf222e; }

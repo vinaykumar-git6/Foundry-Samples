@@ -1,0 +1,41 @@
+sequenceDiagram
+    autonumber
+    actor User
+    participant Client as Test client<br/>client app (client-app-id)
+    participant Entra as Microsoft Entra ID<br/>your tenant
+    participant Agent as Foundry prompt agent<br/>agent-name<br/>agent identity agent-identity-id
+    participant Toolbox as Foundry toolbox<br/>toolbox-name v1
+    participant APIM as APIM gateway<br/>MCP API (JWT policy)
+    participant Learn as Microsoft Learn MCP
+
+    User->>Client: Run obo_client_test.py
+    Client->>Entra: Interactive sign-in<br/>scope api://blueprint-client-id/access_agent
+    Entra-->>Client: Token T1<br/>aud=blueprint-client-id, scp=access_agent<br/>oid=user, azp=client-app-id
+    Client->>Agent: POST /agents/agent-name/endpoint/protocols/openai/responses<br/>Authorization: Bearer T1
+    Note over Agent: AgentBlueprint scheme validates T1<br/>(audience, tenant, scp access_agent)<br/>and keeps it for on-behalf-of exchanges
+
+    Agent->>Agent: Model decides to use the learn_toolbox MCP tool
+
+    rect rgb(235,245,255)
+    Note over Agent,Entra: Hop 1 - agent-to-toolbox connection (UserEntraToken, audience ai.azure.com)
+    Agent->>Entra: OBO exchange as agent identity, using T1<br/>resource https://ai.azure.com
+    Note over Entra: Needs delegated grant<br/>agent identity -> Azure ML Services user_impersonation<br/>(blueprint must list it in requiredResourceAccess)
+    Entra-->>Agent: Token T2<br/>aud=https://ai.azure.com, oid=user
+    Agent->>Toolbox: MCP tools/list and tools/call<br/>Authorization: Bearer T2
+    end
+
+    rect rgb(240,255,240)
+    Note over Toolbox,Entra: Hop 2 - toolbox-to-APIM connection (AgentOnBehalfOfUser)
+    Toolbox->>Entra: OBO exchange as agent identity<br/>scope api-app-id-uri/tools.read
+    Note over Entra: Needs delegated grant<br/>agent identity -> MCP API app tools.read
+    Entra-->>Toolbox: Token T3<br/>aud=api-app-id, scp=tools.read<br/>oid=user, azp=agent identity
+    Toolbox->>APIM: POST /learn-mcp/api/mcp<br/>Authorization: Bearer T3
+    end
+
+    Note over APIM: validate-azure-ad-token (tenant, audience api-app-id)<br/>scp contains tools.read -> authorized<br/>delete Authorization header
+    APIM->>Learn: Forward MCP request without caller token
+    Learn-->>APIM: Tool results
+    APIM-->>Toolbox: 200 tool results
+    Toolbox-->>Agent: Tool results
+    Agent-->>Client: Final answer with Learn URL
+    Client-->>User: Print answer and output items

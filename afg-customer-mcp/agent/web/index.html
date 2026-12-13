@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AFG Customer Assistant - MCP scenario</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>AFG Customer Assistant</h1>
+    <p class="flow">Web portal &rarr; Agent (Microsoft Agent Framework, local) &rarr; Foundry <b id="model">gpt-5.4</b>
+      &nbsp;|&nbsp; MCP tools &rarr; Azure API Management &rarr; Customer API (Container Apps)
+      &nbsp;|&nbsp; <a href="/simulation" target="_blank" rel="noopener">Token flow simulation &#8599;</a></p>
+  </header>
+
+  <main>
+    <section class="card" id="identity">
+      <div class="row">
+        <h2>1. Client identity (no user sign-in)</h2>
+        <button id="refresh" class="secondary">Refresh token claims</button>
+      </div>
+      <p class="muted">Portal users have no Microsoft account. The application authenticates as itself to Microsoft Entra ID
+        (OAuth 2.0 client credentials with a certificate) and passes that JWT to the MCP server in API Management.</p>
+      <table id="claims" hidden>
+        <caption>Access token the client passes to the MCP server (claims only, never the token)</caption>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>2. Ask about a customer</h2>
+      <form id="ask">
+        <textarea id="question" maxlength="1000" rows="2" placeholder="e.g. Show me details for customer C1001" required></textarea>
+        <div class="row">
+          <div class="samples">
+            <button type="button" class="chip">Show me details for customer C1001</button>
+            <button type="button" class="chip">What loyalty tier is James Carter?</button>
+            <button type="button" class="chip">Is Luca Rossi's account active?</button>
+          </div>
+          <button type="submit" id="send">Ask</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" id="result" hidden>
+      <div class="row"><h2>Answer</h2><span id="status" class="badge"></span></div>
+      <div id="answer"></div>
+      <h3>MCP tool calls (through APIM)</h3>
+      <ol id="tools"></ol>
+    </section>
+  </main>
+</body>
+</html>

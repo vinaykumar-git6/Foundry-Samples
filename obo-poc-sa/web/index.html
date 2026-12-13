@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Storage Explorer | OBO Lab</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/">OBO<span>LAB</span></a>
+      <span class="badge">Azure Storage / read-only</span>
+    </header>
+    <main>
+      <section class="intro">
+        <p class="eyebrow">YOUR IDENTITY. YOUR ACCESS.</p>
+        <h1>Explore storage.<br>On your behalf.</h1>
+        <p class="lede">A small workspace for testing delegated Azure access. Every operation follows the existing Foundry and MCP OBO chain.</p>
+      </section>
+      <section class="flow" aria-label="Delegated identity flow">
+        <span><b>01</b> You</span><i aria-hidden="true">&rarr;</i>
+        <span><b>02</b> Foundry agent</span><i aria-hidden="true">&rarr;</i>
+        <span><b>03</b> Azure MCP</span><i aria-hidden="true">&rarr;</i>
+        <span><b>04</b> Storage</span>
+      </section>
+      <div class="workspace">
+        <aside class="card identity">
+          <div class="section-heading"><span class="status-dot" id="identity-dot"></span><h2>Identity</h2></div>
+          <pre id="identity">Not signed in</pre>
+          <p>Use the account you use in Azure Portal. Your browser's Microsoft sign-in session can provide SSO; portal tokens are never copied.</p>
+          <button id="sign-in" disabled>Sign in with Microsoft</button>
+          <button id="sign-out" class="secondary" hidden>Clear app sign-in</button>
+          <p class="small">Clearing app sign-in removes this app's cached account. It does not sign you out of Azure Portal.</p>
+          <hr>
+          <h3>Environment</h3>
+          <dl id="environment"></dl>
+          <p class="small">The agent and MCP identity gain no new Azure roles. Your existing RBAC still controls access.</p>
+        </aside>
+        <div class="operations">
+          <section class="card">
+            <div class="section-heading"><span class="step">01</span><h2>Choose an operation</h2></div>
+            <label for="account">Storage account</label>
+            <input id="account" type="text" autocomplete="off" spellcheck="false" maxlength="24" placeholder="e.g. mystorageaccount" pattern="[a-z0-9]{3,24}" aria-describedby="account-help">
+            <p id="account-help" class="small">Required for container and account inspection operations.</p>
+            <div class="operation-grid">
+              <button class="operation" data-operation="list_accounts" disabled><strong>List accounts</strong><span>Discover accounts you can access</span></button>
+              <button class="operation" data-operation="list_containers" disabled><strong>List containers</strong><span>Read containers in one account</span></button>
+              <button class="operation" data-operation="inspect_account" disabled><strong>Inspect account</strong><span>Account details and containers</span></button>
+            </div>
+            <p class="small">No uploads, deletes or other writes are enabled in this POC.</p>
+          </section>
+          <section class="card results" aria-busy="false" id="results-panel">
+            <div class="section-heading"><span class="step">02</span><h2>Operation results</h2><span id="result-state" class="badge">Ready</span></div>
+            <p id="status" role="status" aria-live="polite">Loading local configuration...</p>
+            <p id="error" role="alert" hidden></p>
+            <pre id="answer">Sign in, then choose an operation. Results will appear here.</pre>
+            <details>
+              <summary>Tool activity</summary>
+              <pre id="tools">No operation has run yet.</pre>
+            </details>
+            <p class="small" id="response-id"></p>
+          </section>
+        </div>
+      </div>
+      <footer>OBO preview features &middot; Localhost only &middot; No account keys or client secrets</footer>
+    </main>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

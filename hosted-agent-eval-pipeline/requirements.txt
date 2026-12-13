@@ -1,0 +1,6 @@
+agent-framework-foundry
+agent-framework-foundry-hosting
+azure-ai-projects>=2.0.0
+azure-identity
+openai
+python-dotenv

@@ -1,0 +1,6 @@
+.obo-sa-state.json
+.venv/
+__pycache__/
+mcp-server/.azure/
+node_modules/
+web/dist/

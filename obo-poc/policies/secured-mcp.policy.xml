@@ -1,0 +1,78 @@
+<!--
+    API-scoped policy for the JWT-protected MCP server (backend: Microsoft Learn MCP, public).
+
+    Uses three APIM named values (create them under APIM -> Named values, or replace them before applying):
+      {{mcp-tenant-id}}       Microsoft Entra tenant ID
+      {{mcp-api-app-id}}      client ID of the MCP API app registration (v2 token audience)
+      {{mcp-api-app-id-uri}}  Application ID URI of that app (v1 token audience and scope prefix)
+
+    Accepted callers (your tenant only):
+      - Delegated user tokens carrying scp "tools.read".
+      - App-only tokens (managed identity / agent identity / daemon) carrying role "Tools.Read.All".
+    Audience: the API app's client ID (v2 access tokens) plus its Application ID URI (v1 tokens).
+
+    The caller's bearer token is removed after validation because the backend is a public
+    service that must never receive internal access tokens.
+    Do not read context.Response.Body here; it forces buffering and breaks MCP streaming.
+-->
+<policies>
+	<inbound>
+		<base />
+		<validate-azure-ad-token tenant-id="{{mcp-tenant-id}}" header-name="Authorization" failed-validation-httpcode="401" failed-validation-error-message="Unauthorized. A valid Microsoft Entra ID access token for the Learn MCP API is required." output-token-variable-name="learnMcpToken">
+			<audiences>
+				<audience>{{mcp-api-app-id}}</audience>
+				<audience>{{mcp-api-app-id-uri}}</audience>
+			</audiences>
+		</validate-azure-ad-token>
+		<set-variable name="learnMcpAuthorized" value="@{
+            var jwt = (Jwt)context.Variables[&quot;learnMcpToken&quot;];
+            string[] scp;
+            if (jwt.Claims.TryGetValue(&quot;scp&quot;, out scp) &amp;&amp; scp.Any(s =&gt; s.Split(' ').Contains(&quot;tools.read&quot;)))
+            {
+                return true;
+            }
+            string[] roles;
+            return jwt.Claims.TryGetValue(&quot;roles&quot;, out roles) &amp;&amp; roles.Contains(&quot;Tools.Read.All&quot;);
+        }" />
+		<choose>
+			<when condition="@(!(bool)context.Variables[&quot;learnMcpAuthorized&quot;])">
+				<return-response>
+					<set-status code="403" reason="Forbidden" />
+					<set-header name="WWW-Authenticate" exists-action="override">
+						<value>@{
+                            var q = ((char)34).ToString();
+                            return "Bearer error=" + q + "insufficient_scope" + q
+                                + ", scope=" + q + "{{mcp-api-app-id-uri}}/tools.read" + q
+                                + ", resource_metadata=" + q + "https://" + context.Request.OriginalUrl.Host + "/learn-mcp/.well-known/oauth-protected-resource" + q;
+                        }</value>
+					</set-header>
+					<set-header name="Content-Type" exists-action="override">
+						<value>application/json</value>
+					</set-header>
+					<set-body>{"statusCode":403,"message":"Forbidden. The token requires delegated scope tools.read or application role Tools.Read.All."}</set-body>
+				</return-response>
+			</when>
+		</choose>
+		<set-header name="Authorization" exists-action="delete" />
+	</inbound>
+	<backend>
+		<base />
+	</backend>
+	<outbound>
+		<base />
+	</outbound>
+	<on-error>
+		<base />
+		<choose>
+			<when condition="@(context.LastError != null &amp;&amp; context.LastError.Source == &quot;validate-azure-ad-token&quot;)">
+				<set-header name="WWW-Authenticate" exists-action="override">
+					<value>@{
+                        var q = ((char)34).ToString();
+                        return "Bearer error=" + q + "invalid_token" + q
+                            + ", resource_metadata=" + q + "https://" + context.Request.OriginalUrl.Host + "/learn-mcp/.well-known/oauth-protected-resource" + q;
+                    }</value>
+				</set-header>
+			</when>
+		</choose>
+	</on-error>
+</policies>

@@ -1,0 +1,84 @@
+# ---- Secrets and credentials: never commit ----
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Local environment values: tenant, subscription, resource names, app/object IDs, URLs.
+# Each project commits a *.example.* copy with placeholders; the real copy stays on this machine.
+*.local.ps1
+*.local.sh
+*.local.json
+*.local.xml
+*.local.env
+*.local.md
+local/
+*.pfx
+*.p12
+*.pem
+*.key
+*.cer
+*.crt
+*.jks
+*.keystore
+*.publishsettings
+secrets.*
+local.settings.json
+appsettings.*.local.json
+*.secret
+*.secrets.json
+
+# Azure Developer CLI / Azure CLI local state (holds subscription IDs and environment values)
+.azure/
+.azd/
+
+# Per-project local state written by setup scripts (IDs and URLs of a deployed environment)
+*-state.json
+.*-state.json
+.afg-state.json
+.obo-sa-state.json
+.learn-agent-state.json
+
+# ---- Nested git repositories: not part of this repo ----
+# Upstream clone: get it from https://github.com/microsoft-foundry/foundry-samples
+foundry-samples/
+document-ocr-app/
+
+# ---- Python ----
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# ---- Node ----
+node_modules/
+dist/
+.vite/
+npm-debug.log*
+
+# ---- Logs, scratch, OS/editor ----
+*.log
+debug_err.txt
+*.tmp
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+~$*
+
+# ---- Customer-specific documents: keep out of this public repo ----
+obo-poc-workiq/*.docx
+
+# Task list and progress log of the excluded document-ocr-app project
+/PRD.md
+/progress.txt

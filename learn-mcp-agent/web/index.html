@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask Microsoft Learn · Foundry agent + APIM MCP</title>
+<link rel="stylesheet" href="/styles.css">
+<script src="/flow.js" defer></script>
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>Ask Microsoft Learn</h1>
+  <p class="sub">A Foundry agent answers using the Microsoft Learn MCP server in API Management. The agent calls MCP with
+    <b>its own JWT</b> (agent identity, app-only) — no user delegation.</p>
+  <dl class="facts" id="facts"></dl>
+</header>
+<main>
+  <form id="ask">
+    <label for="question">Your question</label>
+    <textarea id="question" rows="3" maxlength="1000" required placeholder="e.g. How do I secure an MCP server with Azure API Management?"></textarea>
+    <div class="row">
+      <div class="examples" id="examples"></div>
+      <button type="submit" id="send">Ask</button>
+    </div>
+  </form>
+  <section id="status" class="status" hidden></section>
+  <section class="flow" aria-labelledby="flow-title">
+    <div class="flow-head">
+      <h2 id="flow-title">What happens when you click Ask</h2>
+      <div>
+        <button type="button" id="flow-replay" hidden>↻ Replay</button>
+        <a href="/simulation" target="_blank" rel="noopener">Full step-by-step simulation ↗</a>
+      </div>
+    </div>
+    <div class="flow-stage" id="flow-stage">
+      <div class="flow-nodes" id="flow-nodes"></div>
+      <div class="flow-packet" id="flow-packet" hidden></div>
+    </div>
+    <p class="flow-caption" id="flow-caption" aria-live="polite"></p>
+    <div class="flow-body">
+      <ol class="flow-log" id="flow-log"></ol>
+      <div id="flow-token"></div>
+    </div>
+    <p class="flow-note">The agent's part is replayed from the actual MCP calls Foundry returns. Token claims are the
+      configured values: the agent's JWT is added by Agent Service and is never visible to this page.</p>
+  </section>
+  <section id="answer" class="answer" hidden aria-live="polite"></section>
+  <section id="activity" class="activity" hidden>
+    <h2>MCP activity (agent → APIM → Microsoft Learn)</h2>
+    <ol id="tools"></ol>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "agent_endpoint": {
+    "authorization_schemes": [
+      { "type": "AzureRbac",      "isolation_key_source": { "kind": "Entra" } },
+      { "type": "AgentBlueprint", "isolation_key_source": { "kind": "Entra" } }
+    ]
+  }
+}

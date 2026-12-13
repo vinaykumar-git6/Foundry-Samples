@@ -1,0 +1,56 @@
+<!--
+    obo-poc-sa: API-scoped policy for the Azure MCP Server published in API Management (MCP server type).
+    {{...}} placeholders are filled by Publish-ApimMcpServer in ../config.ps1.
+
+    Accepts only delegated user tokens (T2) that:
+      - were issued by the tenant for the MCP server app (aud = app ID for v2 tokens, api://<app ID> for v1),
+      - carry the delegated scope Mcp.Tools.ReadWrite,
+      - were requested by the Foundry agent identity (azp/appid), once step 2 has created it.
+    The Authorization header is NOT removed: the MCP server validates the same token again and exchanges it
+    (on-behalf-of) for tokens to Azure Resource Manager and Azure Storage.
+    Do not read context.Response.Body here; it forces buffering and breaks MCP streaming.
+-->
+<policies>
+	<inbound>
+		<base />
+		<choose>
+			<!-- RFC 9728 protected-resource metadata must stay readable without a token (it tells clients how to get one). -->
+			<when condition="@(context.Request.Method == &quot;GET&quot; &amp;&amp; context.Request.OriginalUrl.Path.EndsWith(&quot;/.well-known/oauth-protected-resource&quot;))" />
+			<otherwise>
+				<validate-azure-ad-token tenant-id="{{TENANT_ID}}" header-name="Authorization" failed-validation-httpcode="401" failed-validation-error-message="Unauthorized. A Microsoft Entra ID user token for the obo-poc-sa MCP server is required." output-token-variable-name="mcpToken">
+					{{CLIENT_APPLICATION_IDS}}
+					<audiences>
+						<audience>{{SERVER_APP_ID}}</audience>
+						<audience>api://{{SERVER_APP_ID}}</audience>
+					</audiences>
+					<required-claims>
+						<claim name="scp" match="any" separator=" ">
+							<value>{{SCOPE}}</value>
+						</claim>
+					</required-claims>
+				</validate-azure-ad-token>
+				<rate-limit-by-key calls="{{CALLS_PER_MINUTE}}" renewal-period="60" counter-key="@(((Jwt)context.Variables[&quot;mcpToken&quot;]).Claims.GetValueOrDefault(&quot;oid&quot;, &quot;unknown&quot;))" />
+			</otherwise>
+		</choose>
+	</inbound>
+	<backend>
+		<base />
+	</backend>
+	<outbound>
+		<base />
+	</outbound>
+	<on-error>
+		<base />
+		<choose>
+			<when condition="@(context.LastError != null &amp;&amp; context.LastError.Source == &quot;validate-azure-ad-token&quot;)">
+				<set-header name="WWW-Authenticate" exists-action="override">
+					<value>@{
+                        var q = ((char)34).ToString();
+                        return "Bearer error=" + q + "invalid_token" + q
+                            + ", resource_metadata=" + q + "https://" + context.Request.OriginalUrl.Host + "/{{API_PATH}}/.well-known/oauth-protected-resource" + q;
+                    }</value>
+				</set-header>
+			</when>
+		</choose>
+	</on-error>
+</policies>

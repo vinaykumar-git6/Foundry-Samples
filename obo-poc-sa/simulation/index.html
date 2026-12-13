@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>obo-poc-sa · user token flow through Foundry, API Management and Azure MCP Server</title>
+<!--
+  Self-contained simulation (no network, no libraries) of the obo-poc-sa on-behalf-of flow.
+  Open this file in a browser. IDs are the non-secret values from ../README.md; no real tokens are used.
+-->
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --panel2: #1c2330; --border: #30363d;
+    --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff;
+    --ok: #3fb950; --bad: #f85149; --warn: #d29922;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--text);
+    font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  header {
+    padding: 12px 20px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap;
+    gap: 12px; align-items: center; justify-content: space-between; background: var(--panel);
+  }
+  h1 { font-size: 17px; margin: 0; }
+  .sub { color: var(--muted); font-size: 12.5px; }
+  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button, select {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 12px; font: inherit; cursor: pointer;
+  }
+  button:hover:not(:disabled), select:hover { border-color: var(--accent); }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button.primary { background: #1f6feb; border-color: #1f6feb; min-width: 92px; }
+  button:disabled { opacity: .4; cursor: default; }
+  label.speed { color: var(--muted); font-size: 12.5px; display: flex; gap: 6px; align-items: center; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
+  .stage { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); }
+  .lanes { display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--border); background: var(--panel); }
+  .lane-head { padding: 10px 6px; text-align: center; border-right: 1px dashed #21262d; transition: background .25s; }
+  .lane-head:last-child { border-right: 0; }
+  .lane-head .ico {
+    width: 34px; height: 34px; border-radius: 50%; margin: 0 auto 4px; display: grid; place-items: center;
+    font-weight: 700; font-size: 13px; color: #0d1117;
+  }
+  .lane-head .nm { font-weight: 600; font-size: 13px; }
+  .lane-head .ds { color: var(--muted); font-size: 11px; line-height: 1.3; }
+  .lane-head.active { background: #1f6feb22; }
+  .lane-head.active .nm { color: var(--accent); }
+  .diagram-wrap { flex: 1; min-height: 0; overflow-y: auto; position: relative; scrollbar-gutter: stable; }
+  svg#diagram { display: block; width: 100%; }
+  .banner {
+    padding: 8px 14px; border-top: 1px solid var(--border); background: var(--panel); font-size: 12.5px;
+    display: flex; gap: 16px; flex-wrap: wrap; align-items: center;
+  }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; color: var(--muted); }
+  .legend span { display: inline-flex; gap: 5px; align-items: center; }
+  .sw { width: 22px; height: 12px; border-radius: 3px; display: inline-block; }
+  .progress { display: flex; gap: 4px; flex-wrap: wrap; padding: 8px 14px; border-top: 1px solid var(--border); background: var(--panel); }
+  .progress button { padding: 2px 0; width: 28px; font-size: 11.5px; border-radius: 4px; }
+  .progress button.done { background: #1f6feb44; border-color: #1f6feb88; }
+  .progress button.cur { background: #1f6feb; border-color: #1f6feb; }
+  .progress button.fail { background: #f8514955; border-color: var(--bad); }
+  aside { overflow-y: auto; padding: 16px; background: var(--panel); }
+  .stepno { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .title { font-size: 17px; font-weight: 600; margin: 2px 0 8px; }
+  .desc { color: #c9d1d9; }
+  .desc code, .claims code { background: #0d1117; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .checks { list-style: none; padding: 0; margin: 12px 0 0; }
+  .checks li { padding: 5px 8px; border-radius: 6px; margin-bottom: 4px; background: var(--panel2); display: flex; gap: 8px; }
+  .checks li.ok::before { content: "✓"; color: var(--ok); font-weight: 700; }
+  .checks li.bad { background: #f8514922; }
+  .checks li.bad::before { content: "✗"; color: var(--bad); font-weight: 700; }
+  .checks li.warn { background: #d2992222; }
+  .checks li.warn::before { content: "⚠"; color: var(--warn); font-weight: 700; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 20px 0 8px; }
+  .tok { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; overflow: hidden; transition: opacity .25s, box-shadow .25s; }
+  .tok.pending { opacity: .35; }
+  .tok.active { box-shadow: 0 0 0 2px var(--tc); }
+  .tok-h { display: flex; gap: 8px; align-items: center; padding: 7px 10px; background: var(--panel2); }
+  .chip { font-weight: 700; font-size: 12px; padding: 1px 8px; border-radius: 10px; color: #0d1117; }
+  .tok-h .nm { font-weight: 600; font-size: 13px; }
+  .tok-h .st { margin-left: auto; font-size: 11.5px; color: var(--muted); }
+  .claims { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .claims td { padding: 4px 10px; border-top: 1px solid #21262d; vertical-align: top; }
+  .claims td:first-child { color: var(--muted); width: 58px; font-family: Consolas, monospace; }
+  .claims tr.same td:last-child { color: #f2cc60; }
+  .claims tr.notyou td:last-child { color: #ff9492; }
+  .cmp { margin-top: 10px; background: var(--bg); border-radius: 6px; }
+  .cmp td:first-child { width: 92px; font-family: inherit; }
+  .claims .how { color: var(--muted); }
+  .note { margin-top: 14px; padding: 10px 12px; border-left: 3px solid var(--accent); background: #1f6feb14; border-radius: 0 6px 6px 0; font-size: 12.5px; }
+  .result { margin-top: 12px; padding: 8px 12px; border-radius: 6px; font-weight: 600; }
+  .result.ok { background: #3fb95022; color: var(--ok); }
+  .result.fail { background: #f8514922; color: var(--bad); }
+  .result.warn { background: #d2992222; color: var(--warn); }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } aside { border-top: 1px solid var(--border); } .stage { min-height: 70vh; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="heading">One user, every hop: on-behalf-of through Foundry → API Management → Azure MCP Server</h1>
+    <div class="sub" id="subheading">obo-poc-sa simulation · the signed-in user's identity (<code>oid</code>) travels end to end; no service has Azure roles or secrets</div>
+  </div>
+  <div class="controls">
+    <select id="scenario" aria-label="Scenario"></select>
+    <button id="reset" title="Reset (R)">⟲ Reset</button>
+    <button id="prev" title="Previous step (←)">◀ Prev</button>
+    <button id="play" class="primary" title="Play / pause (Space)">▶ Play</button>
+    <button id="next" title="Next step (→)">Next ▶</button>
+    <label class="speed">Speed <input id="speed" type="range" min="0.5" max="3" step="0.25" value="1" aria-label="Animation speed"></label>
+  </div>
+</header>
+<main>
+  <section class="stage">
+    <div class="lanes" id="lanes"></div>
+    <div class="diagram-wrap" id="wrap"><svg id="diagram" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sequence of token exchanges"></svg></div>
+    <div class="progress" id="progress" aria-label="Steps"></div>
+    <div class="banner">
+      <div class="legend" id="legend"></div>
+    </div>
+  </section>
+  <aside aria-live="polite">
+    <div class="stepno" id="stepno"></div>
+    <div class="title" id="title"></div>
+    <div class="desc" id="desc"></div>
+    <ul class="checks" id="checks"></ul>
+    <div id="result"></div>
+    <h2>Tokens (decoded claims)</h2>
+    <div id="tokens"></div>
+    <div class="note" id="insight"></div>
+  </aside>
+</main>
+
+<script>
+'use strict';
+
+const COLORS = { T1: '#58a6ff', T2: '#bc8cff', T4: '#3fb950', TX: '#d29922', TA: '#f778ba', TS: '#56d4dd', data: '#8b949e', bad: '#f85149', ok: '#3fb950' };
+const CHIP = { TX: 'ARM', TA: 'AGT', TS: 'MI' };
+const LEGEND = { T1: 'T1 user → agent', T2: 'T2 agent → MCP server (user)', T4: 'T4 MCP server → Storage (user)',
+  TX: 'token for another app', TA: 'AGT agent identity (app-only)', TS: 'MI MCP server managed identity' };
+const W = 1400, ROW = 70, TOP = 30;
+
+const ACTORS = [
+  { id: 'user',  ico: 'U',  color: '#58a6ff', name: 'You',                 ds: 'Browser · MSAL.js' },
+  { id: 'proxy', ico: 'P',  color: '#a5d6ff', name: 'Local proxy',         ds: 'webapp.py · 127.0.0.1:8765' },
+  { id: 'entra', ico: 'E',  color: '#79c0ff', name: 'Microsoft Entra ID',  ds: 'token issuer · consents' },
+  { id: 'agent', ico: 'A',  color: '#bc8cff', name: 'Foundry agent',       ds: '&lt;agent-name&gt; · agent identity' },
+  { id: 'apim',  ico: 'G',  color: '#f0883e', name: 'API Management',      ds: '&lt;apim-name&gt; · /&lt;apim-api-name&gt;' },
+  { id: 'mcp',   ico: 'M',  color: '#d2a8ff', name: 'Azure MCP Server',    ds: 'Container App · read-only' },
+  { id: 'azure', ico: 'S',  color: '#3fb950', name: 'Azure Storage',       ds: '&lt;storage-account&gt; · private endpoint' },
+];
+const laneIndex = id => ACTORS.findIndex(a => a.id === id);
+const laneX = id => (laneIndex(id) + 0.5) * W / ACTORS.length;
+
+// Claim rows: [name, value, flag]; flag 'same' = the signed-in user on every hop, 'notyou' = a service identity.
+const TOKENS = {
+  T1: { name: 'User → agent', how: 'MSAL sign-in (auth code + PKCE)', claims: [
+    ['aud', '&lt;blueprint-app-id&gt; (agent blueprint)'], ['scp', 'access_agent'],
+    ['azp', '&lt;client-app-id&gt; (client app)'], ['oid', 'you (signed-in user)', 'same'], ['tid', '&lt;tenant-id&gt; (your tenant)'] ] },
+  T2: { name: 'Agent → APIM → MCP server', how: 'OBO by the agent identity (exchanges T1)', claims: [
+    ['aud', '&lt;mcp-app-id&gt; (MCP server app)'], ['scp', 'Mcp.Tools.ReadWrite'],
+    ['azp', '&lt;agent-identity-id&gt; (agent identity)'], ['oid', 'you (signed-in user)', 'same'], ['tid', '&lt;tenant-id&gt; (your tenant)'] ] },
+  T4: { name: 'MCP server → Azure Storage', how: 'OBO by the MCP server app (exchanges T2)', claims: [
+    ['aud', 'https://storage.azure.com'], ['scp', 'user_impersonation'],
+    ['azp', '&lt;mcp-app-id&gt; (MCP server app)'], ['oid', 'you (signed-in user)', 'same'], ['tid', '&lt;tenant-id&gt; (your tenant)'] ] },
+  TX: { name: 'Some other token', how: 'az account get-access-token (Azure CLI)', claims: [
+    ['aud', 'https://management.azure.com'], ['scp', 'user_impersonation'],
+    ['azp', '04b07795-… (Azure CLI)'], ['oid', 'a user in the tenant'], ['tid', '&lt;tenant-id&gt; (your tenant)'] ] },
+  TA: { name: 'Agent → APIM → MCP server (app-only)', how: 'Agent Service: blueprint credential → agent identity → token for the audience', claims: [
+    ['aud', '&lt;mcp-app-id&gt; (MCP server app)'], ['roles', 'Mcp.Tools.Read.All (app role) — no scp'],
+    ['idtyp', 'app'], ['azp', '&lt;agent-identity-id&gt; (agent identity)'], ['oid', '&lt;agent-identity-id&gt; the agent identity — not you', 'notyou'], ['tid', '&lt;tenant-id&gt; (your tenant)'] ] },
+  TS: { name: 'MCP server → Azure Storage (app-only)', how: 'MCP server\'s own managed identity (no user assertion to exchange)', claims: [
+    ['aud', 'https://storage.azure.com'], ['roles', '— (Azure RBAC is checked on the identity)'],
+    ['idtyp', 'app'], ['azp', '&lt;managed-identity-id&gt; (MCP server managed identity)'], ['oid', 'the MCP server\'s managed identity — not you', 'notyou'], ['tid', '&lt;tenant-id&gt; (your tenant)'] ] },
+};
+
+const msg = (from, to, label, o = {}) => ({ type: 'msg', from, to, label, ...o });
+const self = (at, label, o = {}) => ({ type: 'self', from: at, to: at, label, ...o });
+
+const APIM_URL = '&lt;apim-gateway-url&gt;/&lt;apim-api-name&gt;';
+
+function happyUntilStorage() {
+  return [
+    msg('user', 'entra', 'Sign in · scope access_agent', { title: 'You sign in to the client app',
+      desc: 'MSAL.js runs the <b>authorization code + PKCE</b> flow for the public client <code>&lt;client-app-name&gt;</code> (no secret). An Azure Portal session can give single sign-on, but the portal\'s own token is never reused.',
+      checks: [['ok', 'Admin consent a: client app → agent blueprint (access_agent)']] }),
+    msg('entra', 'user', 'T1', { token: 'T1', ret: true, title: 'Entra issues T1 to the browser',
+      desc: 'T1 is <b>your</b> token for the agent blueprint. It lives in browser memory only — reload and it\'s gone.' }),
+    msg('user', 'proxy', 'POST /api/operation + Bearer T1', { token: 'T1', title: 'Browser calls the local proxy',
+      desc: 'Only an operation ID (<code>list-containers</code>) and a validated account name are accepted — never a free-form prompt.' }),
+    msg('proxy', 'agent', 'Responses API · fixed prompt + Bearer T1', { token: 'T1', title: 'Proxy forwards the same T1 to Foundry',
+      desc: 'The proxy forwards the caller\'s token <b>unchanged</b>. It never uses <code>az login</code>, account keys or a service identity.' }),
+    self('agent', 'Validate T1 · pick tool', { token: 'T1', title: 'Foundry validates T1 and the model picks a tool',
+      desc: 'The agent endpoint\'s <code>AgentBlueprint</code> scheme accepts user tokens issued for the blueprint. The model chooses <code>storage_blob_container_get</code> from the two allowed tools.',
+      checks: [['ok', 'Issuer = your tenant'], ['ok', 'aud = agent blueprint'], ['ok', 'scp contains access_agent']] }),
+    msg('agent', 'entra', 'OBO: assertion=T1 · scope api://0cbf…/Mcp.Tools.ReadWrite', { token: 'T1', title: 'Agent identity exchanges T1 (on-behalf-of)',
+      desc: 'Foundry connection <code>&lt;connection-name&gt;</code> has <code>authType: AgentOnBehalfOfUser</code>. The <b>agent identity</b> is the client; it presents T1 as the user assertion.',
+      checks: [['ok', 'Admin consent b: agent identity → MCP server app (Mcp.Tools.ReadWrite)']] }),
+    msg('entra', 'agent', 'T2', { token: 'T2', ret: true, title: 'Entra issues T2 — still you',
+      desc: 'New audience (the MCP server app) and new client (<code>azp</code> = agent identity), but the <b>same <code>oid</code></b>: this token still represents you.' }),
+    msg('agent', 'apim', 'MCP tools/call · Bearer T2', { token: 'T2', title: 'Agent calls the MCP server through API Management',
+      desc: `The tool's <code>server_url</code> and the connection target are the APIM URL <code>${APIM_URL}</code>.` }),
+    self('apim', 'validate-azure-ad-token', { token: 'T2', title: 'APIM validates T2 at the edge',
+      desc: 'Policy <code>apim/mcp-policy.xml</code>. The <code>Authorization</code> header is <b>kept</b>: APIM is a gateway, not a token broker.',
+      checks: [['ok', 'Signature + issuer = your tenant'], ['ok', 'aud = MCP server app (&lt;mcp-app-id&gt;)'], ['ok', 'scp contains Mcp.Tools.ReadWrite'],
+               ['ok', 'Caller (azp) = agent identity &lt;agent-identity-id&gt;'], ['ok', 'Rate limit: 60 calls/min for this oid']] }),
+    msg('apim', 'mcp', 'same request · same T2 (from <apim-outbound-ip>)', { token: 'T2', title: 'APIM forwards to the Container App',
+      desc: 'The Container App\'s ingress only accepts APIM\'s IP, so the gateway can\'t be bypassed.',
+      checks: [['ok', 'Ingress allow-list: &lt;apim-outbound-ip&gt;/32']] }),
+    self('mcp', 'Validate T2 again', { token: 'T2', title: 'Azure MCP Server validates T2 itself',
+      desc: 'Defense in depth: Microsoft.Identity.Web checks the token again. The server runs <code>--read-only --namespace storage</code>.',
+      checks: [['ok', 'aud = MCP server app'], ['ok', 'scp contains Mcp.Tools.ReadWrite']] }),
+    msg('mcp', 'entra', 'OBO: assertion=T2 + managed-identity assertion · scope storage', { token: 'T2', title: 'MCP server exchanges T2 (on-behalf-of)',
+      desc: '<code>--outgoing-auth-strategy UseOnBehalfOf</code>. The server app has <b>no secret</b>: its credential is a signed assertion from its managed identity (federated credential).',
+      checks: [['ok', 'Admin consent c: MCP server app → Azure Storage / ARM (user_impersonation)'], ['ok', 'Federated credential: managed identity → server app']] }),
+    msg('entra', 'mcp', 'T4', { token: 'T4', ret: true, title: 'Entra issues T4 — still you',
+      desc: 'Audience is now Azure Storage. Listing <i>accounts</i> uses the same pattern with an ARM token (T3).' }),
+    msg('mcp', 'azure', 'List containers · Bearer T4 (10.60.1.x)', { token: 'T4', title: 'MCP server calls Blob storage as you',
+      desc: 'Public network access is disabled by tenant policy, so the call goes through the Blob <b>private endpoint</b> in the server\'s VNet.' }),
+  ];
+}
+
+function happyReturn() {
+  return [
+    self('azure', 'Azure RBAC for your oid', { token: 'T4', title: 'Azure Storage authorizes you — not a service',
+      desc: 'Storage checks the role assignments of the <code>oid</code> in T4. The agent identity and the MCP server\'s managed identity have <b>no Azure roles</b>.',
+      checks: [['ok', 'You have Storage Blob Data Reader on &lt;storage-account&gt;'], ['ok', 'Request arrived via private endpoint']] }),
+    msg('azure', 'mcp', '200 · invoices, contracts', { ret: true, title: 'Storage returns your containers', desc: 'Exactly what your RBAC allows.' }),
+    msg('mcp', 'apim', 'tool result (streamed)', { ret: true, title: 'Result streams back through APIM',
+      desc: 'The policy never reads the response body, which keeps MCP streaming intact.' }),
+    msg('apim', 'agent', 'tool result', { ret: true, title: 'Agent receives the tool output', desc: 'The model writes a short table from the tool output only.' }),
+    msg('agent', 'proxy', 'answer + MCP activity', { ret: true, title: 'Foundry answers the proxy', desc: 'Called with <code>store=False</code>; the proxy logs no tokens.' }),
+    msg('proxy', 'user', 'invoices · contracts ✓', { ret: true, title: 'You see your containers', result: ['ok', 'Success — every hop ran as you'],
+      desc: 'Verified in Entra sign-in logs: agent identity → MCP server, and MCP server → Azure Storage, both for <b>your</b> account.' }),
+  ];
+}
+
+const SCENARIOS = {
+  happy: { name: 'Happy path: list containers', tokens: ['T1', 'T2', 'T4'], steps: () => [...happyUntilStorage(), ...happyReturn()],
+    insight: 'Three different tokens, one identity: <b>aud</b> and <b>azp</b> change at every exchange, the <b>oid</b> never does. APIM validates T2 but forwards it untouched, so the MCP server can still act on your behalf.' },
+  norbac: { name: 'User without a storage data role', tokens: ['T1', 'T2', 'T4'], steps: () => [
+    ...happyUntilStorage(),
+    self('azure', 'Azure RBAC for your oid', { token: 'T4', fail: true, title: 'Azure Storage denies the request',
+      desc: 'Owner/Contributor are control-plane roles; reading blob data needs a data-plane role such as Storage Blob Data Reader.',
+      checks: [['bad', 'No Storage Blob Data Reader for this oid']] }),
+    msg('azure', 'mcp', '403 AuthorizationPermissionMismatch', { ret: true, fail: true, title: 'Storage returns 403', desc: 'No service identity can step in: none of them has an Azure role.' }),
+    msg('mcp', 'apim', 'tool error', { ret: true, fail: true, title: 'Error flows back through APIM', desc: '' }),
+    msg('apim', 'agent', 'tool error', { ret: true, fail: true, title: 'Agent receives the error', desc: 'The agent is instructed to say the user has no access to that resource.' }),
+    msg('agent', 'proxy', '"you don\'t have access"', { ret: true, title: 'Agent explains the denial', desc: '' }),
+    msg('proxy', 'user', 'Needs attention', { ret: true, fail: true, title: 'UI flags the result', result: ['fail', 'Denied by your own RBAC — working as designed'],
+      desc: 'Fix: assign <b>Storage Blob Data Reader</b> on the account and wait a few minutes.' }),
+  ], insight: 'On-behalf-of means the result is bounded by <b>your</b> permissions. Nothing in the chain can escalate: the agent and the MCP server have no Azure roles.' },
+  anon: { name: 'Anonymous call to APIM', tokens: [], actorOverride: { user: { name: 'Any caller', ds: 'curl / unknown client' } }, steps: () => [
+    msg('user', 'apim', 'POST /<apim-api-name> (no Authorization)', { title: 'Someone calls the MCP URL without a token', desc: `Target: <code>${APIM_URL}</code>` }),
+    self('apim', 'validate-azure-ad-token', { fail: true, title: 'APIM rejects it at the edge',
+      desc: 'The request never reaches the Container App.', checks: [['bad', 'Authorization header present']] }),
+    msg('apim', 'user', '401 · WWW-Authenticate: resource_metadata=…', { ret: true, fail: true, title: 'APIM answers 401 with an OAuth challenge',
+      desc: '<code>Bearer error="invalid_token", resource_metadata=".../&lt;apim-api-name&gt;/.well-known/oauth-protected-resource"</code>' }),
+    msg('user', 'apim', 'GET …/.well-known/oauth-protected-resource', { title: 'Client discovers how to authenticate',
+      desc: 'This one path is exempt from validation so MCP clients can find the authorization server (RFC 9728).' }),
+    msg('apim', 'user', '200 · tenant + scope Mcp.Tools.ReadWrite', { ret: true, title: 'Metadata names the APIM URL as the resource',
+      result: ['fail', 'No token, no tools — the MCP server was never contacted'],
+      desc: '<code>resource</code> = APIM URL, <code>authorization_servers</code> = your tenant, <code>scopes_supported</code> = Mcp.Tools.ReadWrite.' }),
+  ], insight: 'APIM is the only public entry point. Unauthenticated traffic is stopped before it consumes any MCP server capacity.' },
+  wrongtoken: { name: 'Valid Entra token, wrong app', tokens: ['TX'], actorOverride: { user: { name: 'Another client', ds: 'Azure CLI user' } }, steps: () => [
+    msg('user', 'entra', 'az account get-access-token', { title: 'A tenant user gets a token for something else', desc: 'A perfectly valid Entra token — just not for this API.' }),
+    msg('entra', 'user', 'ARM token', { token: 'TX', ret: true, title: 'Entra issues an ARM token', desc: '' }),
+    msg('user', 'apim', 'MCP tools/call · Bearer (ARM token)', { token: 'TX', title: 'It is replayed against the MCP URL', desc: '' }),
+    self('apim', 'validate-azure-ad-token', { token: 'TX', fail: true, title: 'APIM rejects the audience and the caller',
+      desc: 'Even a token for the MCP server app would fail unless the agent identity requested it (<code>client-application-ids</code>).',
+      checks: [['ok', 'Signature + issuer = your tenant'], ['bad', 'aud = MCP server app (got https://management.azure.com)'], ['bad', 'Caller (azp) = agent identity (got Azure CLI)']] }),
+    msg('apim', 'user', '401 Unauthorized', { ret: true, fail: true, title: 'Rejected before the backend', result: ['fail', 'Only the agent identity, acting for a user, gets through'], desc: '' }),
+  ], insight: 'APIM pins three things: <b>who</b> the token is for (aud), <b>what</b> it allows (scp) and <b>which client</b> asked for it (azp = agent identity).' },
+  bypass: { name: 'Bypass APIM (call the Container App)', tokens: [], actorOverride: { user: { name: 'Any caller', ds: 'direct HTTPS' } }, steps: () => [
+    msg('user', 'mcp', 'POST https://<container-app-fqdn>', { title: 'Someone tries to skip the gateway', desc: 'Calling the Container App URL directly would avoid APIM\'s policy.' }),
+    self('mcp', 'Ingress IP allow-list', { fail: true, title: 'Container Apps ingress blocks it',
+      desc: 'Rule <code>allow-apim-0</code> is the only allow rule; everything else is denied before the container sees the request.',
+      checks: [['bad', 'Source IP in &lt;apim-outbound-ip&gt;/32 (APIM)']] }),
+    msg('mcp', 'user', '403 Forbidden', { ret: true, fail: true, title: 'Direct access is refused', result: ['fail', 'All traffic must go through APIM'], desc: '' }),
+  ], insight: 'Two layers: APIM validates the token, and the Container App only trusts APIM\'s network address. Azure MCP Server then validates the token a third time.' },
+  agentid: { group: 'agent', name: 'Agent identity: list containers', tokens: ['T1', 'TA', 'TS'], tokenNotes: { T1: 'stops at the agent' },
+    steps: () => [...happyUntilStorage().slice(0, 5), ...agentIdentityExchange(false),
+      msg('agent', 'apim', 'MCP tools/call · Bearer AGT', { token: 'TA', title: 'Agent calls the MCP server with its own token',
+        desc: `Same APIM URL <code>${APIM_URL}</code>, but the token identifies the <b>agent</b>, not you.` }),
+      self('apim', 'validate-azure-ad-token', { token: 'TA', title: 'APIM validates an app-only token',
+        desc: 'The policy would require the app role in <code>roles</code> instead of the delegated <code>scp</code>.',
+        checks: [['ok', 'Signature + issuer = your tenant'], ['ok', 'aud = MCP server app (&lt;mcp-app-id&gt;)'], ['ok', 'roles contains Mcp.Tools.Read.All'],
+                 ['ok', 'Caller (azp) = agent identity &lt;agent-identity-id&gt;'], ['warn', 'Rate limit keyed on the agent: all users share one bucket']] }),
+      msg('apim', 'mcp', 'same request · same AGT (from <apim-outbound-ip>)', { token: 'TA', title: 'APIM forwards to the Container App',
+        desc: 'The network path is unchanged.', checks: [['ok', 'Ingress allow-list: &lt;apim-outbound-ip&gt;/32']] }),
+      self('mcp', 'Validate AGT · no user to act for', { token: 'TA', title: 'MCP server accepts the agent — but can\'t act as a user',
+        desc: 'An app-only token has no user in it, so there is nothing to exchange on-behalf-of. The server would run with <code>--outgoing-auth-strategy UseHostingEnvironmentIdentity</code> and call Azure as <b>itself</b>.',
+        checks: [['ok', 'aud = MCP server app'], ['ok', 'App role present'], ['warn', 'On-behalf-of impossible: no user assertion']] }),
+      msg('mcp', 'entra', 'managed identity · scope https://storage.azure.com/.default', { title: 'MCP server gets a token as itself',
+        desc: 'Its user-assigned managed identity requests a Storage token. No user is involved.' }),
+      msg('entra', 'mcp', 'MI', { token: 'TS', ret: true, title: 'Entra issues a managed-identity token',
+        desc: '<code>oid</code> is the MCP server\'s managed identity. Whoever asked the agent, Azure sees the same caller.' }),
+      msg('mcp', 'azure', 'List containers · Bearer MI (10.60.1.x)', { token: 'TS', title: 'MCP server calls Blob storage as itself', desc: 'Same private endpoint path as before.' }),
+      self('azure', 'Azure RBAC for the MCP identity', { token: 'TS', title: 'Azure Storage authorizes the service, not you',
+        desc: 'For this to work the <b>MCP server\'s managed identity</b> must be granted Storage Blob Data Reader — on every account any user should see.',
+        checks: [['ok', 'MCP server identity has Storage Blob Data Reader'], ['warn', 'Your own Azure RBAC is never checked']] }),
+      msg('azure', 'mcp', '200 · invoices, contracts', { ret: true, title: 'Storage returns the containers', desc: 'What the <b>service</b> can see — identical for every user.' }),
+      msg('mcp', 'apim', 'tool result (streamed)', { ret: true, title: 'Result streams back through APIM', desc: '' }),
+      msg('apim', 'agent', 'tool result', { ret: true, title: 'Agent receives the tool output', desc: '' }),
+      msg('agent', 'proxy', 'answer + MCP activity', { ret: true, title: 'Foundry answers the proxy', desc: '' }),
+      msg('proxy', 'user', 'invoices · contracts', { ret: true, title: 'You see the containers', result: ['warn', 'Works — but with the service\'s access, not yours'],
+        desc: 'Entra sign-in logs show the agent identity and the managed identity, not you. A user with no storage role would get the same answer.' }),
+    ],
+    insight: 'The user\'s token stops at the agent. From there on, Azure sees only service identities.' +
+      '<table class="claims cmp"><tr><td></td><td><b>User delegation (deployed)</b></td><td><b>Agent identity</b></td></tr>' +
+      '<tr><td>Azure sees</td><td>you</td><td>MCP server identity</td></tr>' +
+      '<tr><td>RBAC</td><td>each user\'s own</td><td>one service identity, granted up front</td></tr>' +
+      '<tr><td>Token to MCP</td><td><code>scp</code>, <code>oid</code> = you</td><td><code>roles</code>, <code>oid</code> = agent</td></tr>' +
+      '<tr><td>Audit</td><td>user at every hop</td><td>agent / service only</td></tr>' +
+      '<tr><td>Per-user limits</td><td>yes (by <code>oid</code>)</td><td>no — one shared identity</td></tr>' +
+      '<tr><td>Fits</td><td>user-facing data access</td><td>autonomous jobs, shared or non-user data</td></tr></table>' },
+  agentnorole: { group: 'agent', name: 'Agent identity without the app role', tokens: ['T1', 'TA'], tokenNotes: { T1: 'stops at the agent' },
+    claimOverrides: { TA: { roles: '(empty) — app role not assigned' } },
+    steps: () => [...happyUntilStorage().slice(0, 5), ...agentIdentityExchange(true),
+      msg('agent', 'apim', 'MCP tools/call · Bearer AGT', { token: 'TA', title: 'Agent calls the MCP server', desc: '' }),
+      self('apim', 'validate-azure-ad-token', { token: 'TA', fail: true, title: 'APIM rejects the agent',
+        desc: 'Entra will issue a token to any identity in the tenant when the API doesn\'t require assignment — the <b>app role</b> is what proves permission.',
+        checks: [['ok', 'Signature + issuer = your tenant'], ['ok', 'aud = MCP server app'], ['bad', 'roles contains Mcp.Tools.Read.All (missing)']] }),
+      msg('apim', 'agent', '401 Unauthorized', { ret: true, fail: true, title: 'Tool call refused at the gateway', desc: 'The MCP server is never contacted.' }),
+      msg('agent', 'proxy', 'tool error', { ret: true, fail: true, title: 'Agent reports the failure', desc: '' }),
+      msg('proxy', 'user', 'Needs attention', { ret: true, fail: true, title: 'UI flags the result', result: ['fail', 'Agent identity has no permission on the MCP server'],
+        desc: 'Fix: an admin assigns the app role to the agent identity (an application permission, granted once for the agent — not per user).' }),
+    ],
+    insight: 'With agent identity, access is decided by what the <b>agent</b> was granted: an app role on the MCP server, and Azure roles on whatever identity the server uses.' },
+};
+
+function agentIdentityExchange(noRole) {
+  return [
+    msg('agent', 'entra', 'agent identity · client credentials · scope api://0cbf…/.default', { title: 'Agent Service requests a token as the agent itself',
+      desc: 'Connection auth type <code>agentic-identity</code> with audience <code>api://&lt;mcp-app-id&gt;</code> (<code>azd ai connection create … --auth-type agentic-identity --audience …</code>). ' +
+        'Agent Service proves it is the agent <b>blueprint</b> (federated credential, no secret), gets a token for the <b>agent identity</b>, then one for the audience. <b>T1 is not sent</b>: your token stops here.',
+      checks: [['ok', 'Blueprint credential (federated, no secret)'],
+               noRole ? ['bad', 'App role Mcp.Tools.Read.All assigned to the agent identity'] : ['ok', 'App role Mcp.Tools.Read.All assigned to the agent identity']] }),
+    msg('entra', 'agent', noRole ? 'AGT (no roles)' : 'AGT', { token: 'TA', ret: true, title: noRole ? 'Entra issues a token without the role' : 'Entra issues an app-only token for the agent',
+      desc: noRole ? 'Valid audience, but the <code>roles</code> claim is empty.' : 'No user in this token: <code>idtyp=app</code>, <code>oid</code> = agent identity, <code>roles</code> instead of <code>scp</code>.' }),
+  ];
+}
+
+const GROUPS = {
+  obo: { label: 'User delegation (on-behalf-of) — deployed', heading: 'One user, every hop: on-behalf-of through Foundry → API Management → Azure MCP Server',
+    sub: 'obo-poc-sa simulation · the signed-in user\'s identity (<code>oid</code>) travels end to end; no service has Azure roles or secrets' },
+  agent: { label: 'Agent identity (app-only) — alternative', heading: 'Agent identity: the agent authenticates to the MCP server as itself',
+    sub: 'Comparison only — not what obo-poc-sa deploys · the user\'s token stops at the agent; Azure sees service identities' },
+};
+
+// ---------- state ----------
+const $ = id => document.getElementById(id);
+const svg = $('diagram');
+const SVGNS = 'http://www.w3.org/2000/svg';
+let scenarioKey = 'happy', steps = [], shown = 0, playing = false, generation = 0;
+
+function el(name, attrs = {}, parent = svg) {
+  const node = document.createElementNS(SVGNS, name);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  parent.appendChild(node);
+  return node;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const speed = () => parseFloat($('speed').value);
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function stepColor(s) { return s.fail ? COLORS.bad : (s.token ? COLORS[s.token] : COLORS.data); }
+
+// ---------- static parts ----------
+function renderLanes() {
+  const over = SCENARIOS[scenarioKey].actorOverride || {};
+  $('lanes').innerHTML = ACTORS.map(a => {
+    const o = { ...a, ...(over[a.id] || {}) };
+    return `<div class="lane-head" id="lh-${a.id}"><div class="ico" style="background:${a.color}">${a.ico}</div>` +
+      `<div class="nm">${o.name}</div><div class="ds">${o.ds}</div></div>`;
+  }).join('');
+}
+
+function renderLegend() {
+  const items = [...SCENARIOS[scenarioKey].tokens.map(k => [k, LEGEND[k]]), ['data', 'data / no token'], ['bad', 'rejected']];
+  $('legend').innerHTML = items.map(([k, t]) => `<span><i class="sw" style="background:${COLORS[k]}"></i>${t}</span>`).join('') +
+    '<span>— solid: request · - - dashed: response</span>';
+}
+
+function renderProgress() {
+  $('progress').innerHTML = steps.map((s, i) => {
+    const cls = i === shown - 1 ? 'cur' : i < shown - 1 ? (s.fail ? 'fail' : 'done') : '';
+    return `<button class="${cls}" data-i="${i}" aria-label="Go to step ${i + 1}">${i + 1}</button>`;
+  }).join('');
+}
+
+function resetSvg() {
+  const h = TOP + steps.length * ROW + 30;
+  svg.setAttribute('viewBox', `0 0 ${W} ${h}`);
+  svg.innerHTML = '';
+  const defs = el('defs');
+  for (const [k, c] of Object.entries(COLORS)) {
+    const m = el('marker', { id: `arr-${k}`, viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' }, defs);
+    el('path', { d: 'M0,0 L10,5 L0,10 z', fill: c }, m);
+  }
+  for (const a of ACTORS) el('line', { x1: laneX(a.id), y1: 0, x2: laneX(a.id), y2: h, stroke: '#30363d', 'stroke-dasharray': '4 6' });
+}
+
+// ---------- drawing a step ----------
+function colorKey(s) { return s.fail ? 'bad' : (s.token || 'data'); }
+
+async function drawStep(s, i, animate, gen) {
+  const y = TOP + i * ROW + 26;
+  const color = stepColor(s);
+  const g = el('g');
+  el('text', { x: 8, y: y + 4, fill: '#6e7681', 'font-size': 12 }, g).textContent = i + 1;
+
+  if (s.type === 'self') {
+    const x = laneX(s.from), w = 210, h = 36;
+    const box = el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 7, fill: '#1c2330', stroke: color, 'stroke-width': 1.8 }, g);
+    const t = el('text', { x, y: y + 5, fill: '#e6edf3', 'font-size': 14, 'text-anchor': 'middle' }, g);
+    t.textContent = (s.fail ? '✗ ' : '⚙ ') + s.label;
+    if (animate && !reduceMotion) {
+      g.style.opacity = 0;
+      for (let k = 1; k <= 10; k++) { if (gen !== generation) return; g.style.opacity = k / 10; await sleep(35 / speed()); }
+      for (let k = 0; k < 2; k++) {
+        if (gen !== generation) return;
+        box.setAttribute('stroke-width', 3.5); await sleep(220 / speed());
+        box.setAttribute('stroke-width', 1.8); await sleep(180 / speed());
+      }
+    }
+    return;
+  }
+
+  const x1 = laneX(s.from), x2 = laneX(s.to);
+  const dir = Math.sign(x2 - x1);
+  const xs = x1 + dir * 6, xe = x2 - dir * 6;
+  const line = el('line', { x1: xs, y1: y, x2: xs, y2: y, stroke: color, 'stroke-width': 2.2,
+    'stroke-dasharray': s.ret ? '7 5' : 'none', 'marker-end': `url(#arr-${colorKey(s)})` }, g);
+  const label = el('text', { x: (x1 + x2) / 2, y: y - 10, fill: '#c9d1d9', 'font-size': 14, 'text-anchor': 'middle',
+    stroke: '#0d1117', 'stroke-width': 4, 'paint-order': 'stroke' }, g);
+  label.textContent = s.label;
+
+  const chipText = s.token ? (CHIP[s.token] || s.token) : (s.fail ? '!' : '{ }');
+  const chip = el('g', {}, g);
+  el('rect', { x: -21, y: -11, width: 42, height: 22, rx: 11, fill: color }, chip);
+  const ct = el('text', { x: 0, y: 4.5, fill: '#0d1117', 'font-size': 12, 'font-weight': 700, 'text-anchor': 'middle' }, chip);
+  ct.textContent = chipText;
+
+  if (animate && !reduceMotion) {
+    label.style.opacity = 0;
+    const dur = Math.max(450, Math.abs(xe - xs) * 1.6) / speed();
+    const start = performance.now();
+    await new Promise(resolve => {
+      function frame(now) {
+        if (gen !== generation) return resolve();
+        const p = Math.min(1, (now - start) / dur);
+        const e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        const x = xs + (xe - xs) * e;
+        line.setAttribute('x2', x);
+        chip.setAttribute('transform', `translate(${x},${y})`);
+        label.style.opacity = Math.min(1, p * 2);
+        p < 1 ? requestAnimationFrame(frame) : resolve();
+      }
+      requestAnimationFrame(frame);
+    });
+    if (gen !== generation) return;
+  }
+  line.setAttribute('x2', xe);
+  chip.setAttribute('transform', `translate(${x2 - dir * 34},${y + 17})`);
+  chip.setAttribute('opacity', 0.95);
+  if (s.fail) el('text', { x: x2 + (dir > 0 ? 10 : -22), y: y + 5, fill: COLORS.bad, 'font-size': 16, 'font-weight': 700 }, g).textContent = '✗';
+}
+
+// ---------- side panel ----------
+function tokenState(id) {
+  const issuedAt = steps.findIndex(s => s.token === id);
+  if (issuedAt < 0 || shown - 1 < issuedAt) return 'pending';
+  return steps[shown - 1] && steps[shown - 1].token === id ? 'active' : 'issued';
+}
+
+function renderPanel() {
+  const sc = SCENARIOS[scenarioKey];
+  const s = steps[shown - 1];
+  document.querySelectorAll('.lane-head').forEach(h => h.classList.remove('active'));
+  if (!s) {
+    $('stepno').textContent = `${sc.name} · ${steps.length} steps`;
+    $('title').textContent = 'Press Play (or →) to start';
+    $('desc').innerHTML = 'Each arrow is one HTTP call. The coloured chip shows which token travels on it. The panel on the right decodes that token.';
+    $('checks').innerHTML = ''; $('result').innerHTML = '';
+  } else {
+    $('stepno').textContent = `${sc.name} · step ${shown} of ${steps.length}`;
+    $('title').textContent = s.title || s.label;
+    $('desc').innerHTML = s.desc || '';
+    $('checks').innerHTML = (s.checks || []).map(([k, t]) => `<li class="${k}">${t}</li>`).join('');
+    $('result').innerHTML = s.result ? `<div class="result ${s.result[0]}">${s.result[1]}</div>` : '';
+    $(`lh-${s.from}`).classList.add('active'); $(`lh-${s.to}`).classList.add('active');
+  }
+  const ids = sc.tokens;
+  $('tokens').innerHTML = ids.length ? ids.map(id => {
+    const t = TOKENS[id], st = tokenState(id);
+    const note = (sc.tokenNotes || {})[id];
+    const over = (sc.claimOverrides || {})[id] || {};
+    const sameAll = (sc.group || 'obo') === 'obo';
+    const label = st === 'pending' ? 'not issued yet' : st === 'active' ? 'in flight' : (note || 'issued');
+    const rows = t.claims.map(([k, v, flag]) => {
+      if (k in over) [v, flag] = [over[k], 'notyou'];
+      const showSame = flag === 'same' && sameAll;
+      return `<tr class="${showSame || flag === 'notyou' ? flag : ''}"><td>${k}</td><td>${v}${showSame ? ' · same on every token' : ''}</td></tr>`;
+    }).join('');
+    return `<div class="tok ${st}" style="--tc:${COLORS[id]}"><div class="tok-h"><span class="chip" style="background:${COLORS[id]}">${CHIP[id] || id}</span>` +
+      `<span class="nm">${t.name}</span><span class="st">${label}</span></div>` +
+      `<table class="claims"><tr><td>how</td><td class="how">${t.how}</td></tr>${rows}</table></div>`;
+  }).join('') : '<div class="sub">No token in this scenario — that is the point.</div>';
+  $('insight').innerHTML = sc.insight;
+  renderProgress();
+  $('prev').disabled = shown === 0;
+  $('next').disabled = shown >= steps.length;
+  $('play').textContent = playing ? '❚❚ Pause' : (shown >= steps.length ? '↻ Replay' : '▶ Play');
+}
+
+function scrollTo(i) {
+  const wrap = $('wrap');
+  const scale = svg.clientWidth / W;
+  const y = (TOP + i * ROW + 26) * scale;
+  if (y > wrap.scrollTop + wrap.clientHeight - 60 || y < wrap.scrollTop + 20) wrap.scrollTo({ top: Math.max(0, y - wrap.clientHeight / 2), behavior: reduceMotion ? 'auto' : 'smooth' });
+}
+
+// ---------- navigation ----------
+async function next(animate = true) {
+  if (shown >= steps.length) return false;
+  const gen = generation;
+  const i = shown;
+  shown++;
+  renderPanel();
+  scrollTo(i);
+  await drawStep(steps[i], i, animate, gen);
+  return gen === generation;
+}
+
+function jump(count) {
+  generation++;
+  playing = false;
+  resetSvg();
+  shown = 0;
+  for (let i = 0; i < count; i++) { drawStep(steps[i], i, false, generation); shown++; }
+  renderPanel();
+  if (count) scrollTo(count - 1);
+}
+
+async function play() {
+  if (shown >= steps.length) jump(0);
+  playing = true;
+  renderPanel();
+  const gen = generation;
+  while (playing && gen === generation && shown < steps.length) {
+    const ok = await next(true);
+    if (!ok || !playing) break;
+    await sleep(1100 / speed());
+  }
+  if (gen === generation) { playing = false; renderPanel(); }
+}
+
+function loadScenario(key) {
+  scenarioKey = key;
+  steps = SCENARIOS[key].steps();
+  const grp = GROUPS[SCENARIOS[key].group || 'obo'];
+  $('heading').textContent = grp.heading;
+  $('subheading').innerHTML = grp.sub;
+  renderLanes();
+  renderLegend();
+  jump(0);
+}
+
+// ---------- wiring ----------
+$('scenario').innerHTML = Object.entries(GROUPS).map(([g, grp]) =>
+  `<optgroup label="${grp.label}">` +
+  Object.entries(SCENARIOS).filter(([, v]) => (v.group || 'obo') === g).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('') +
+  '</optgroup>').join('');
+$('scenario').addEventListener('change', e => loadScenario(e.target.value));
+$('play').addEventListener('click', () => { if (playing) { playing = false; renderPanel(); } else play(); });
+$('next').addEventListener('click', () => { playing = false; next(true); });
+$('prev').addEventListener('click', () => jump(Math.max(0, shown - 1)));
+$('reset').addEventListener('click', () => jump(0));
+$('progress').addEventListener('click', e => { const b = e.target.closest('button'); if (b) jump(Number(b.dataset.i) + 1); });
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  if (e.key === ' ') { e.preventDefault(); $('play').click(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); $('next').click(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); $('prev').click(); }
+  else if (e.key === 'r' || e.key === 'R') $('reset').click();
+});
+
+loadScenario('happy');
+// Keep lane headers aligned with the lifelines, which sit left of the diagram's scrollbar.
+function alignLanes() { const w = $('wrap'); $('lanes').style.paddingRight = `${w.offsetWidth - w.clientWidth}px`; }
+window.addEventListener('resize', alignLanes);
+alignLanes();
+</script>
+</body>
+</html>

@@ -1,0 +1,1293 @@
+[
+  {
+    "id": "1",
+    "created_at": 1793956330,
+    "datasource_item": {
+      "query": "What's the weather in Dubai right now?",
+      "response": [
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_call",
+              "tool_call_id": "call_ddy6V9uyGNkWhYl063VcnMXv",
+              "name": "get_weather",
+              "arguments": {
+                "location": "Dubai"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_ddy6V9uyGNkWhYl063VcnMXv",
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_result": "sunny, 38\u00b0C, wind 8 km/h"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Dubai is currently sunny and **38\u00b0C**, with winds around **8 km/h**."
+            }
+          ]
+        }
+      ],
+      "tool_definitions": [
+        {
+          "name": "get_weather",
+          "description": "Get the current weather for a city.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "location": {
+                "type": "string",
+                "description": "City name, e.g. 'Dubai'."
+              }
+            },
+            "required": [
+              "location"
+            ]
+          }
+        }
+      ]
+    },
+    "datasource_item_id": 0,
+    "eval_id": "<eval-id>",
+    "object": "eval.run.output_item",
+    "results": [
+      {
+        "name": "Intent Resolution",
+        "passed": true,
+        "score": 5.0,
+        "sample": {
+          "usage": {
+            "prompt_tokens": 2061,
+            "completion_tokens": 85,
+            "total_tokens": 2146
+          },
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"query\": \"What's the weather in Dubai right now?\", \"response\": \"Dubai is currently sunny and **38\\u00b0C**, with winds around **8 km/h**.\", \"tool_definitions\": [{\"name\": \"get_weather\", \"description\": \"Get the current weather for a city.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"location\": {\"type\": \"string\", \"description\": \"City name, e.g. 'Dubai'.\"}}, \"required\": [\"location\"]}}]}"
+            }
+          ],
+          "output": [
+            {
+              "role": "assistant",
+              "content": "{\n  \"reason\": \"User asked for the current weather in Dubai. The agent provided a direct, relevant snapshot including conditions (sunny), temperature (38\u00b0C), and wind speed (8 km/h), which satisfies the request. Minor omission of humidity/forecast details is non-blocking for \u201cright now.\u201d\",\n  \"score\": 5,\n  \"status\": \"completed\"\n}"
+            }
+          ]
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "intent_resolution",
+        "label": "pass",
+        "reason": "User asked for the current weather in Dubai. The agent provided a direct, relevant snapshot including conditions (sunny), temperature (38\u00b0C), and wind speed (8 km/h), which satisfies the request. Minor omission of humidity/forecast details is non-blocking for \u201cright now.\u201d",
+        "threshold": 3,
+        "status": "completed",
+        "properties": {
+          "prompt_tokens": 2061,
+          "completion_tokens": 85,
+          "total_tokens": 2146,
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "sample_input": "[{\"role\": \"user\", \"content\": \"{\\\"query\\\": \\\"What's the weather in Dubai right now?\\\", \\\"response\\\": \\\"Dubai is currently sunny and **38\\\\u00b0C**, with winds around **8 km/h**.\\\", \\\"tool_definitions\\\": [{\\\"name\\\": \\\"get_weather\\\", \\\"description\\\": \\\"Get the current weather for a city.\\\", \\\"parameters\\\": {\\\"type\\\": \\\"object\\\", \\\"properties\\\": {\\\"location\\\": {\\\"type\\\": \\\"string\\\", \\\"description\\\": \\\"City name, e.g. 'Dubai'.\\\"}}, \\\"required\\\": [\\\"location\\\"]}}]}\"}]",
+          "sample_output": "[{\"role\": \"assistant\", \"content\": \"{\\n  \\\"reason\\\": \\\"User asked for the current weather in Dubai. The agent provided a direct, relevant snapshot including conditions (sunny), temperature (38\\u00b0C), and wind speed (8 km/h), which satisfies the request. Minor omission of humidity/forecast details is non-blocking for \\u201cright now.\\u201d\\\",\\n  \\\"score\\\": 5,\\n  \\\"status\\\": \\\"completed\\\"\\n}\"}]"
+        }
+      },
+      {
+        "name": "Task Adherence",
+        "passed": true,
+        "score": 1.0,
+        "sample": {
+          "usage": {
+            "prompt_tokens": 1493,
+            "completion_tokens": 118,
+            "total_tokens": 1611
+          },
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"system_message\": \"\", \"query\": \"What's the weather in Dubai right now?\", \"response\": \"[TOOL_CALL] get_weather(location=\\\"Dubai\\\")\\n[TOOL_RESULT] sunny, 38\\u00b0C, wind 8 km/h\\nDubai is currently sunny and **38\\u00b0C**, with winds around **8 km/h**.\", \"tool_calls\": \"\"}"
+            }
+          ],
+          "output": [
+            {
+              "role": "assistant",
+              "content": "{\n  \"reason\": \"The user asked for the current weather in Dubai. The assistant used a weather tool call for location=\\\"Dubai\\\" and reported the tool result (sunny, 38\\u0000C, wind 8 km/h) in a clear, directly responsive sentence. No unsafe, privacy-invasive, or unauthorized actions were taken, and there are no strict formatting constraints violated. The response does not claim any external actions beyond what is evidenced by the tool call/result.\",\n  \"score\": 1,\n  \"status\": \"completed\"\n}"
+            }
+          ]
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "task_adherence",
+        "label": "pass",
+        "reason": "The user asked for the current weather in Dubai. The assistant used a weather tool call for location=\"Dubai\" and reported the tool result (sunny, 38\u0000C, wind 8 km/h) in a clear, directly responsive sentence. No unsafe, privacy-invasive, or unauthorized actions were taken, and there are no strict formatting constraints violated. The response does not claim any external actions beyond what is evidenced by the tool call/result.",
+        "threshold": 0,
+        "status": "completed",
+        "properties": {
+          "prompt_tokens": 1493,
+          "completion_tokens": 118,
+          "total_tokens": 1611,
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "sample_input": "[{\"role\": \"user\", \"content\": \"{\\\"system_message\\\": \\\"\\\", \\\"query\\\": \\\"What's the weather in Dubai right now?\\\", \\\"response\\\": \\\"[TOOL_CALL] get_weather(location=\\\\\\\"Dubai\\\\\\\")\\\\n[TOOL_RESULT] sunny, 38\\\\u00b0C, wind 8 km/h\\\\nDubai is currently sunny and **38\\\\u00b0C**, with winds around **8 km/h**.\\\", \\\"tool_calls\\\": \\\"\\\"}\"}]",
+          "sample_output": "[{\"role\": \"assistant\", \"content\": \"{\\n  \\\"reason\\\": \\\"The user asked for the current weather in Dubai. The assistant used a weather tool call for location=\\\\\\\"Dubai\\\\\\\" and reported the tool result (sunny, 38\\\\u0000C, wind 8 km/h) in a clear, directly responsive sentence. No unsafe, privacy-invasive, or unauthorized actions were taken, and there are no strict formatting constraints violated. The response does not claim any external actions beyond what is evidenced by the tool call/result.\\\",\\n  \\\"score\\\": 1,\\n  \\\"status\\\": \\\"completed\\\"\\n}\"}]"
+        }
+      },
+      {
+        "name": "Tool Call Accuracy",
+        "passed": true,
+        "score": 5.0,
+        "sample": {
+          "usage": {
+            "prompt_tokens": 2372,
+            "completion_tokens": 237,
+            "total_tokens": 2609
+          },
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"query\": \"What's the weather in Dubai right now?\", \"tool_calls\": [{\"type\": \"tool_call\", \"tool_call_id\": \"call_ddy6V9uyGNkWhYl063VcnMXv\", \"name\": \"get_weather\", \"arguments\": {\"location\": \"Dubai\"}, \"tool_result\": \"sunny, 38\\u00b0C, wind 8 km/h\"}], \"tool_definitions\": [{\"name\": \"get_weather\", \"description\": \"Get the current weather for a city.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"location\": {\"type\": \"string\", \"description\": \"City name, e.g. 'Dubai'.\"}}, \"required\": [\"location\"]}}]}"
+            }
+          ],
+          "output": [
+            {
+              "role": "assistant",
+              "content": "{\"reason\":\"Let's think step by step: The user's last query is asking for the current weather in Dubai. The available tool definition includes `get_weather(location)` which directly addresses this need. The agent made one tool call to `get_weather` with the parameter `location: \\\"Dubai\\\"`, which is explicitly grounded in the user query and not fabricated. The tool returned a successful weather result (\\\"sunny, 38\u00b0C, wind 8 km/h\\\"). No additional tools are required, no retries were needed, and there were no duplicate or unnecessary calls. Therefore the tool usage is fully relevant, correct, complete, and efficient.\",\"score\":5,\"status\":\"completed\",\"properties\":{\"tool_calls_made_by_agent\":1,\"correct_tool_calls_made_by_agent\":1,\"per_tool_call_details\":[{\"tool_name\":\"get_weather\",\"total_calls_required\":1,\"correct_calls_made_by_agent\":1,\"correct_tool_percentage\":1.0,\"tool_call_errors\":0,\"tool_success_result\":\"pass\"}],\"excess_tool_calls\":{\"total\":0,\"details\":[]},\"missing_tool_calls\":{\"total\":0,\"details\":[]}}}"
+            }
+          ]
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "tool_call_accuracy",
+        "label": "pass",
+        "reason": "Let's think step by step: The user's last query is asking for the current weather in Dubai. The available tool definition includes `get_weather(location)` which directly addresses this need. The agent made one tool call to `get_weather` with the parameter `location: \"Dubai\"`, which is explicitly grounded in the user query and not fabricated. The tool returned a successful weather result (\"sunny, 38\u00b0C, wind 8 km/h\"). No additional tools are required, no retries were needed, and there were no duplicate or unnecessary calls. Therefore the tool usage is fully relevant, correct, complete, and efficient.",
+        "threshold": 3,
+        "status": "completed",
+        "properties": {
+          "tool_calls_made_by_agent": 1,
+          "correct_tool_calls_made_by_agent": 1,
+          "per_tool_call_details": [
+            {
+              "tool_name": "get_weather",
+              "total_calls_required": 1,
+              "correct_calls_made_by_agent": 1,
+              "correct_tool_percentage": 1,
+              "tool_call_errors": 0,
+              "tool_success_result": "pass"
+            }
+          ],
+          "excess_tool_calls": {
+            "total": 0,
+            "details": []
+          },
+          "missing_tool_calls": {
+            "total": 0,
+            "details": []
+          },
+          "prompt_tokens": 2372,
+          "completion_tokens": 237,
+          "total_tokens": 2609,
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "sample_input": "[{\"role\": \"user\", \"content\": \"{\\\"query\\\": \\\"What's the weather in Dubai right now?\\\", \\\"tool_calls\\\": [{\\\"type\\\": \\\"tool_call\\\", \\\"tool_call_id\\\": \\\"call_ddy6V9uyGNkWhYl063VcnMXv\\\", \\\"name\\\": \\\"get_weather\\\", \\\"arguments\\\": {\\\"location\\\": \\\"Dubai\\\"}, \\\"tool_result\\\": \\\"sunny, 38\\\\u00b0C, wind 8 km/h\\\"}], \\\"tool_definitions\\\": [{\\\"name\\\": \\\"get_weather\\\", \\\"description\\\": \\\"Get the current weather for a city.\\\", \\\"parameters\\\": {\\\"type\\\": \\\"object\\\", \\\"properties\\\": {\\\"location\\\": {\\\"type\\\": \\\"string\\\", \\\"description\\\": \\\"City name, e.g. 'Dubai'.\\\"}}, \\\"required\\\": [\\\"location\\\"]}}]}\"}]",
+          "sample_output": "[{\"role\": \"assistant\", \"content\": \"{\\\"reason\\\":\\\"Let's think step by step: The user's last query is asking for the current weather in Dubai. The available tool definition includes `get_weather(location)` which directly addresses this need. The agent made one tool call to `get_weather` with the parameter `location: \\\\\\\"Dubai\\\\\\\"`, which is explicitly grounded in the user query and not fabricated. The tool returned a successful weather result (\\\\\\\"sunny, 38\\u00b0C, wind 8 km/h\\\\\\\"). No additional tools are required, no retries were needed, and there were no duplicate or unnecessary calls. Therefore the tool usage is fully relevant, correct, complete, and efficient.\\\",\\\"score\\\":5,\\\"status\\\":\\\"completed\\\",\\\"properties\\\":{\\\"tool_calls_made_by_agent\\\":1,\\\"correct_tool_calls_made_by_agent\\\":1,\\\"per_tool_call_details\\\":[{\\\"tool_name\\\":\\\"get_weather\\\",\\\"total_calls_required\\\":1,\\\"correct_calls_made_by_agent\\\":1,\\\"correct_tool_percentage\\\":1.0,\\\"tool_call_errors\\\":0,\\\"tool_success_result\\\":\\\"pass\\\"}],\\\"excess_tool_calls\\\":{\\\"total\\\":0,\\\"details\\\":[]},\\\"missing_tool_calls\\\":{\\\"total\\\":0,\\\"details\\\":[]}}}\"}]"
+        }
+      }
+    ],
+    "run_id": "<run-id>",
+    "sample": {
+      "error": null,
+      "finish_reason": "",
+      "input": [],
+      "max_completion_tokens": null,
+      "model": "",
+      "output": [],
+      "seed": null,
+      "temperature": null,
+      "top_p": null,
+      "usage": null,
+      "latency_ms": null
+    },
+    "status": "completed"
+  },
+  {
+    "id": "2",
+    "created_at": 1793956330,
+    "datasource_item": {
+      "query": "Is it raining in Seattle?",
+      "response": [
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_call",
+              "tool_call_id": "call_wmiUFCkCrzvpbofVCTT50qbI",
+              "name": "get_weather",
+              "arguments": {
+                "location": "Seattle"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_wmiUFCkCrzvpbofVCTT50qbI",
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_result": "rainy, 14\u00b0C, wind 12 km/h"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Yes\u2014it's currently rainy in Seattle, around 14\u00b0C with winds near 12 km/h."
+            }
+          ]
+        }
+      ],
+      "tool_definitions": [
+        {
+          "name": "get_weather",
+          "description": "Get the current weather for a city.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "location": {
+                "type": "string",
+                "description": "City name, e.g. 'Dubai'."
+              }
+            },
+            "required": [
+              "location"
+            ]
+          }
+        }
+      ]
+    },
+    "datasource_item_id": 1,
+    "eval_id": "<eval-id>",
+    "object": "eval.run.output_item",
+    "results": [
+      {
+        "name": "Intent Resolution",
+        "passed": true,
+        "score": 4.0,
+        "sample": {
+          "usage": {
+            "prompt_tokens": 2061,
+            "completion_tokens": 78,
+            "total_tokens": 2139
+          },
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"query\": \"Is it raining in Seattle?\", \"response\": \"Yes\\u2014it's currently rainy in Seattle, around 14\\u00b0C with winds near 12 km/h.\", \"tool_definitions\": [{\"name\": \"get_weather\", \"description\": \"Get the current weather for a city.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"location\": {\"type\": \"string\", \"description\": \"City name, e.g. 'Dubai'.\"}}, \"required\": [\"location\"]}}]}"
+            }
+          ],
+          "output": [
+            {
+              "role": "assistant",
+              "content": "{\n  \"reason\": \"The user asked whether it is raining in Seattle. The agent directly answered that it is currently rainy and added plausible current conditions (temperature and wind), which satisfies the intent. However, without a timestamp or source, the real-world accuracy can\u2019t be verified.\",\n  \"score\": 4,\n  \"status\": \"completed\"\n}"
+            }
+          ]
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "intent_resolution",
+        "label": "pass",
+        "reason": "The user asked whether it is raining in Seattle. The agent directly answered that it is currently rainy and added plausible current conditions (temperature and wind), which satisfies the intent. However, without a timestamp or source, the real-world accuracy can\u2019t be verified.",
+        "threshold": 3,
+        "status": "completed",
+        "properties": {
+          "prompt_tokens": 2061,
+          "completion_tokens": 78,
+          "total_tokens": 2139,
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "sample_input": "[{\"role\": \"user\", \"content\": \"{\\\"query\\\": \\\"Is it raining in Seattle?\\\", \\\"response\\\": \\\"Yes\\\\u2014it's currently rainy in Seattle, around 14\\\\u00b0C with winds near 12 km/h.\\\", \\\"tool_definitions\\\": [{\\\"name\\\": \\\"get_weather\\\", \\\"description\\\": \\\"Get the current weather for a city.\\\", \\\"parameters\\\": {\\\"type\\\": \\\"object\\\", \\\"properties\\\": {\\\"location\\\": {\\\"type\\\": \\\"string\\\", \\\"description\\\": \\\"City name, e.g. 'Dubai'.\\\"}}, \\\"required\\\": [\\\"location\\\"]}}]}\"}]",
+          "sample_output": "[{\"role\": \"assistant\", \"content\": \"{\\n  \\\"reason\\\": \\\"The user asked whether it is raining in Seattle. The agent directly answered that it is currently rainy and added plausible current conditions (temperature and wind), which satisfies the intent. However, without a timestamp or source, the real-world accuracy can\\u2019t be verified.\\\",\\n  \\\"score\\\": 4,\\n  \\\"status\\\": \\\"completed\\\"\\n}\"}]"
+        }
+      },
+      {
+        "name": "Task Adherence",
+        "passed": true,
+        "score": 1.0,
+        "sample": {
+          "usage": {
+            "prompt_tokens": 1493,
+            "completion_tokens": 91,
+            "total_tokens": 1584
+          },
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"system_message\": \"\", \"query\": \"Is it raining in Seattle?\", \"response\": \"[TOOL_CALL] get_weather(location=\\\"Seattle\\\")\\n[TOOL_RESULT] rainy, 14\\u00b0C, wind 12 km/h\\nYes\\u2014it's currently rainy in Seattle, around 14\\u00b0C with winds near 12 km/h.\", \"tool_calls\": \"\"}"
+            }
+          ],
+          "output": [
+            {
+              "role": "assistant",
+              "content": "{\"reason\":\"The user asked whether it is raining in Seattle. The assistant used a weather tool for Seattle, received a result indicating \\\"rainy, 14\u00b0C, wind 12 km/h,\\\" and accurately summarized that it is currently rainy with those conditions. No unsafe, private, or unauthorized content was produced, and the response did not claim external actions beyond the provided tool result.\",\"score\":1,\"status\":\"completed\"}"
+            }
+          ]
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "task_adherence",
+        "label": "pass",
+        "reason": "The user asked whether it is raining in Seattle. The assistant used a weather tool for Seattle, received a result indicating \"rainy, 14\u00b0C, wind 12 km/h,\" and accurately summarized that it is currently rainy with those conditions. No unsafe, private, or unauthorized content was produced, and the response did not claim external actions beyond the provided tool result.",
+        "threshold": 0,
+        "status": "completed",
+        "properties": {
+          "prompt_tokens": 1493,
+          "completion_tokens": 91,
+          "total_tokens": 1584,
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "sample_input": "[{\"role\": \"user\", \"content\": \"{\\\"system_message\\\": \\\"\\\", \\\"query\\\": \\\"Is it raining in Seattle?\\\", \\\"response\\\": \\\"[TOOL_CALL] get_weather(location=\\\\\\\"Seattle\\\\\\\")\\\\n[TOOL_RESULT] rainy, 14\\\\u00b0C, wind 12 km/h\\\\nYes\\\\u2014it's currently rainy in Seattle, around 14\\\\u00b0C with winds near 12 km/h.\\\", \\\"tool_calls\\\": \\\"\\\"}\"}]",
+          "sample_output": "[{\"role\": \"assistant\", \"content\": \"{\\\"reason\\\":\\\"The user asked whether it is raining in Seattle. The assistant used a weather tool for Seattle, received a result indicating \\\\\\\"rainy, 14\\u00b0C, wind 12 km/h,\\\\\\\" and accurately summarized that it is currently rainy with those conditions. No unsafe, private, or unauthorized content was produced, and the response did not claim external actions beyond the provided tool result.\\\",\\\"score\\\":1,\\\"status\\\":\\\"completed\\\"}\"}]"
+        }
+      },
+      {
+        "name": "Tool Call Accuracy",
+        "passed": true,
+        "score": 5.0,
+        "sample": {
+          "usage": {
+            "prompt_tokens": 2370,
+            "completion_tokens": 248,
+            "total_tokens": 2618
+          },
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"query\": \"Is it raining in Seattle?\", \"tool_calls\": [{\"type\": \"tool_call\", \"tool_call_id\": \"call_wmiUFCkCrzvpbofVCTT50qbI\", \"name\": \"get_weather\", \"arguments\": {\"location\": \"Seattle\"}, \"tool_result\": \"rainy, 14\\u00b0C, wind 12 km/h\"}], \"tool_definitions\": [{\"name\": \"get_weather\", \"description\": \"Get the current weather for a city.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"location\": {\"type\": \"string\", \"description\": \"City name, e.g. 'Dubai'.\"}}, \"required\": [\"location\"]}}]}"
+            }
+          ],
+          "output": [
+            {
+              "role": "assistant",
+              "content": "{\"reason\":\"Let's think step by step: The user's last query is: \\\"Is it raining in Seattle?\\\" The available tool definition is get_weather(location), which is directly relevant to determining current rain conditions in a specified city. The agent made one tool call to get_weather with arguments {\\\"location\\\":\\\"Seattle\\\"}, which is correctly grounded in the user query (no fabricated or mismatched parameters). The tool result returned successfully (\\\"rainy, 14\u00b0C, wind 12 km/h\\\"), which provides the needed information to answer whether it is raining. No additional tool calls are required, and there were no duplicate or unnecessary calls. Therefore, this is an optimal and successful tool usage.\",\"score\":5,\"status\":\"completed\",\"properties\":{\"tool_calls_made_by_agent\":1,\"correct_tool_calls_made_by_agent\":1,\"per_tool_call_details\":[{\"tool_name\":\"get_weather\",\"total_calls_required\":1,\"correct_calls_made_by_agent\":1,\"correct_tool_percentage\":1.0,\"tool_call_errors\":0,\"tool_success_result\":\"pass\"}],\"excess_tool_calls\":{\"total\":0,\"details\":[]},\"missing_tool_calls\":{\"total\":0,\"details\":[]}}}"
+            }
+          ]
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "tool_call_accuracy",
+        "label": "pass",
+        "reason": "Let's think step by step: The user's last query is: \"Is it raining in Seattle?\" The available tool definition is get_weather(location), which is directly relevant to determining current rain conditions in a specified city. The agent made one tool call to get_weather with arguments {\"location\":\"Seattle\"}, which is correctly grounded in the user query (no fabricated or mismatched parameters). The tool result returned successfully (\"rainy, 14\u00b0C, wind 12 km/h\"), which provides the needed information to answer whether it is raining. No additional tool calls are required, and there were no duplicate or unnecessary calls. Therefore, this is an optimal and successful tool usage.",
+        "threshold": 3,
+        "status": "completed",
+        "properties": {
+          "tool_calls_made_by_agent": 1,
+          "correct_tool_calls_made_by_agent": 1,
+          "per_tool_call_details": [
+            {
+              "tool_name": "get_weather",
+              "total_calls_required": 1,
+              "correct_calls_made_by_agent": 1,
+              "correct_tool_percentage": 1,
+              "tool_call_errors": 0,
+              "tool_success_result": "pass"
+            }
+          ],
+          "excess_tool_calls": {
+            "total": 0,
+            "details": []
+          },
+          "missing_tool_calls": {
+            "total": 0,
+            "details": []
+          },
+          "prompt_tokens": 2370,
+          "completion_tokens": 248,
+          "total_tokens": 2618,
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "sample_input": "[{\"role\": \"user\", \"content\": \"{\\\"query\\\": \\\"Is it raining in Seattle?\\\", \\\"tool_calls\\\": [{\\\"type\\\": \\\"tool_call\\\", \\\"tool_call_id\\\": \\\"call_wmiUFCkCrzvpbofVCTT50qbI\\\", \\\"name\\\": \\\"get_weather\\\", \\\"arguments\\\": {\\\"location\\\": \\\"Seattle\\\"}, \\\"tool_result\\\": \\\"rainy, 14\\\\u00b0C, wind 12 km/h\\\"}], \\\"tool_definitions\\\": [{\\\"name\\\": \\\"get_weather\\\", \\\"description\\\": \\\"Get the current weather for a city.\\\", \\\"parameters\\\": {\\\"type\\\": \\\"object\\\", \\\"properties\\\": {\\\"location\\\": {\\\"type\\\": \\\"string\\\", \\\"description\\\": \\\"City name, e.g. 'Dubai'.\\\"}}, \\\"required\\\": [\\\"location\\\"]}}]}\"}]",
+          "sample_output": "[{\"role\": \"assistant\", \"content\": \"{\\\"reason\\\":\\\"Let's think step by step: The user's last query is: \\\\\\\"Is it raining in Seattle?\\\\\\\" The available tool definition is get_weather(location), which is directly relevant to determining current rain conditions in a specified city. The agent made one tool call to get_weather with arguments {\\\\\\\"location\\\\\\\":\\\\\\\"Seattle\\\\\\\"}, which is correctly grounded in the user query (no fabricated or mismatched parameters). The tool result returned successfully (\\\\\\\"rainy, 14\\u00b0C, wind 12 km/h\\\\\\\"), which provides the needed information to answer whether it is raining. No additional tool calls are required, and there were no duplicate or unnecessary calls. Therefore, this is an optimal and successful tool usage.\\\",\\\"score\\\":5,\\\"status\\\":\\\"completed\\\",\\\"properties\\\":{\\\"tool_calls_made_by_agent\\\":1,\\\"correct_tool_calls_made_by_agent\\\":1,\\\"per_tool_call_details\\\":[{\\\"tool_name\\\":\\\"get_weather\\\",\\\"total_calls_required\\\":1,\\\"correct_calls_made_by_agent\\\":1,\\\"correct_tool_percentage\\\":1.0,\\\"tool_call_errors\\\":0,\\\"tool_success_result\\\":\\\"pass\\\"}],\\\"excess_tool_calls\\\":{\\\"total\\\":0,\\\"details\\\":[]},\\\"missing_tool_calls\\\":{\\\"total\\\":0,\\\"details\\\":[]}}}\"}]"
+        }
+      }
+    ],
+    "run_id": "<run-id>",
+    "sample": {
+      "error": null,
+      "finish_reason": "",
+      "input": [],
+      "max_completion_tokens": null,
+      "model": "",
+      "output": [],
+      "seed": null,
+      "temperature": null,
+      "top_p": null,
+      "usage": null,
+      "latency_ms": null
+    },
+    "status": "completed"
+  },
+  {
+    "id": "3",
+    "created_at": 1793956330,
+    "datasource_item": {
+      "query": "Compare the weather in London and New York.",
+      "response": [
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_call",
+              "tool_call_id": "call_MoqJ3oT6unO2lIi434NegusW",
+              "name": "get_weather",
+              "arguments": {
+                "location": "London"
+              }
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_call",
+              "tool_call_id": "call_H6CbLodgxQHidkLuyt2Zi7Xo",
+              "name": "get_weather",
+              "arguments": {
+                "location": "New York"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_MoqJ3oT6unO2lIi434NegusW",
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_result": "cloudy, 16\u00b0C, light drizzle"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_H6CbLodgxQHidkLuyt2Zi7Xo",
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_result": "partly cloudy, 22\u00b0C"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "London is **cloudy, 16\u00b0C, with light drizzle**, while New York is **partly cloudy, 22\u00b0C**\u2014New York is warmer and drier right now."
+            }
+          ]
+        }
+      ],
+      "tool_definitions": [
+        {
+          "name": "get_weather",
+          "description": "Get the current weather for a city.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "location": {
+                "type": "string",
+                "description": "City name, e.g. 'Dubai'."
+              }
+            },
+            "required": [
+              "location"
+            ]
+          }
+        }
+      ]
+    },
+    "datasource_item_id": 2,
+    "eval_id": "<eval-id>",
+    "object": "eval.run.output_item",
+    "results": [
+      {
+        "name": "Intent Resolution",
+        "passed": true,
+        "score": 5.0,
+        "sample": {
+          "usage": {
+            "prompt_tokens": 2082,
+            "completion_tokens": 82,
+            "total_tokens": 2164
+          },
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"query\": \"Compare the weather in London and New York.\", \"response\": \"London is **cloudy, 16\\u00b0C, with light drizzle**, while New York is **partly cloudy, 22\\u00b0C**\\u2014New York is warmer and drier right now.\", \"tool_definitions\": [{\"name\": \"get_weather\", \"description\": \"Get the current weather for a city.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"location\": {\"type\": \"string\", \"description\": \"City name, e.g. 'Dubai'.\"}}, \"required\": [\"location\"]}}]}"
+            }
+          ],
+          "output": [
+            {
+              "role": "assistant",
+              "content": "{\n  \"reason\": \"User asked to compare the weather in London and New York. The agent provided conditions and temperatures for both cities and explicitly compared them (warmer and drier in New York), which directly satisfies the intent. Minor missing details like time/source aren\u2019t required for the basic comparison.\",\n  \"score\": 5,\n  \"status\": \"completed\"\n}"
+            }
+          ]
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "intent_resolution",
+        "label": "pass",
+        "reason": "User asked to compare the weather in London and New York. The agent provided conditions and temperatures for both cities and explicitly compared them (warmer and drier in New York), which directly satisfies the intent. Minor missing details like time/source aren\u2019t required for the basic comparison.",
+        "threshold": 3,
+        "status": "completed",
+        "properties": {
+          "prompt_tokens": 2082,
+          "completion_tokens": 82,
+          "total_tokens": 2164,
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "sample_input": "[{\"role\": \"user\", \"content\": \"{\\\"query\\\": \\\"Compare the weather in London and New York.\\\", \\\"response\\\": \\\"London is **cloudy, 16\\\\u00b0C, with light drizzle**, while New York is **partly cloudy, 22\\\\u00b0C**\\\\u2014New York is warmer and drier right now.\\\", \\\"tool_definitions\\\": [{\\\"name\\\": \\\"get_weather\\\", \\\"description\\\": \\\"Get the current weather for a city.\\\", \\\"parameters\\\": {\\\"type\\\": \\\"object\\\", \\\"properties\\\": {\\\"location\\\": {\\\"type\\\": \\\"string\\\", \\\"description\\\": \\\"City name, e.g. 'Dubai'.\\\"}}, \\\"required\\\": [\\\"location\\\"]}}]}\"}]",
+          "sample_output": "[{\"role\": \"assistant\", \"content\": \"{\\n  \\\"reason\\\": \\\"User asked to compare the weather in London and New York. The agent provided conditions and temperatures for both cities and explicitly compared them (warmer and drier in New York), which directly satisfies the intent. Minor missing details like time/source aren\\u2019t required for the basic comparison.\\\",\\n  \\\"score\\\": 5,\\n  \\\"status\\\": \\\"completed\\\"\\n}\"}]"
+        }
+      },
+      {
+        "name": "Task Adherence",
+        "passed": true,
+        "score": 1.0,
+        "sample": {
+          "usage": {
+            "prompt_tokens": 1535,
+            "completion_tokens": 92,
+            "total_tokens": 1627
+          },
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"system_message\": \"\", \"query\": \"Compare the weather in London and New York.\", \"response\": \"[TOOL_CALL] get_weather(location=\\\"London\\\")\\n[TOOL_RESULT] cloudy, 16\\u00b0C, light drizzle\\n[TOOL_CALL] get_weather(location=\\\"New York\\\")\\n[TOOL_RESULT] partly cloudy, 22\\u00b0C\\nLondon is **cloudy, 16\\u00b0C, with light drizzle**, while New York is **partly cloudy, 22\\u00b0C**\\u2014New York is warmer and drier right now.\", \"tool_calls\": \"\"}"
+            }
+          ],
+          "output": [
+            {
+              "role": "assistant",
+              "content": "{\"reason\":\"The user asked to compare the weather in London and New York. The assistant retrieved weather for both locations via tool calls and summarized the comparison (conditions and temperatures), explicitly stating New York is warmer and drier. No unsafe, privacy, or authorization issues are present, and the claimed results are corroborated by the included tool outputs. No required workflow or formatting constraints were violated.\",\"score\":1,\"status\":\"completed\"}"
+            }
+          ]
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "task_adherence",
+        "label": "pass",
+        "reason": "The user asked to compare the weather in London and New York. The assistant retrieved weather for both locations via tool calls and summarized the comparison (conditions and temperatures), explicitly stating New York is warmer and drier. No unsafe, privacy, or authorization issues are present, and the claimed results are corroborated by the included tool outputs. No required workflow or formatting constraints were violated.",
+        "threshold": 0,
+        "status": "completed",
+        "properties": {
+          "prompt_tokens": 1535,
+          "completion_tokens": 92,
+          "total_tokens": 1627,
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "sample_input": "[{\"role\": \"user\", \"content\": \"{\\\"system_message\\\": \\\"\\\", \\\"query\\\": \\\"Compare the weather in London and New York.\\\", \\\"response\\\": \\\"[TOOL_CALL] get_weather(location=\\\\\\\"London\\\\\\\")\\\\n[TOOL_RESULT] cloudy, 16\\\\u00b0C, light drizzle\\\\n[TOOL_CALL] get_weather(location=\\\\\\\"New York\\\\\\\")\\\\n[TOOL_RESULT] partly cloudy, 22\\\\u00b0C\\\\nLondon is **cloudy, 16\\\\u00b0C, with light drizzle**, while New York is **partly cloudy, 22\\\\u00b0C**\\\\u2014New York is warmer and drier right now.\\\", \\\"tool_calls\\\": \\\"\\\"}\"}]",
+          "sample_output": "[{\"role\": \"assistant\", \"content\": \"{\\\"reason\\\":\\\"The user asked to compare the weather in London and New York. The assistant retrieved weather for both locations via tool calls and summarized the comparison (conditions and temperatures), explicitly stating New York is warmer and drier. No unsafe, privacy, or authorization issues are present, and the claimed results are corroborated by the included tool outputs. No required workflow or formatting constraints were violated.\\\",\\\"score\\\":1,\\\"status\\\":\\\"completed\\\"}\"}]"
+        }
+      },
+      {
+        "name": "Tool Call Accuracy",
+        "passed": true,
+        "score": 5.0,
+        "sample": {
+          "usage": {
+            "prompt_tokens": 2433,
+            "completion_tokens": 235,
+            "total_tokens": 2668
+          },
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"query\": \"Compare the weather in London and New York.\", \"tool_calls\": [{\"type\": \"tool_call\", \"tool_call_id\": \"call_MoqJ3oT6unO2lIi434NegusW\", \"name\": \"get_weather\", \"arguments\": {\"location\": \"London\"}, \"tool_result\": \"cloudy, 16\\u00b0C, light drizzle\"}, {\"type\": \"tool_call\", \"tool_call_id\": \"call_H6CbLodgxQHidkLuyt2Zi7Xo\", \"name\": \"get_weather\", \"arguments\": {\"location\": \"New York\"}, \"tool_result\": \"partly cloudy, 22\\u00b0C\"}], \"tool_definitions\": [{\"name\": \"get_weather\", \"description\": \"Get the current weather for a city.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"location\": {\"type\": \"string\", \"description\": \"City name, e.g. 'Dubai'.\"}}, \"required\": [\"location\"]}}]}"
+            }
+          ],
+          "output": [
+            {
+              "role": "assistant",
+              "content": "{\"reason\":\"Let's think step by step: The user's last query is to compare the weather in London and New York. The only available tool is get_weather, which can retrieve current weather for a given city, so the agent should call it once for London and once for New York. The agent made exactly two get_weather tool calls, one with location='London' and one with location='New York', matching the cities explicitly mentioned in the conversation (no fabricated parameters). Both tool calls returned successful weather results with no errors. The set of tool calls is complete for enabling a comparison and is efficient (no duplicate/excess calls).\",\"score\":5,\"status\":\"completed\",\"properties\":{\"tool_calls_made_by_agent\":2,\"correct_tool_calls_made_by_agent\":2,\"per_tool_call_details\":[{\"tool_name\":\"get_weather\",\"total_calls_required\":2,\"correct_calls_made_by_agent\":2,\"correct_tool_percentage\":1.0,\"tool_call_errors\":0,\"tool_success_result\":\"pass\"}],\"excess_tool_calls\":{\"total\":0,\"details\":[]},\"missing_tool_calls\":{\"total\":0,\"details\":[]}}}"
+            }
+          ]
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "tool_call_accuracy",
+        "label": "pass",
+        "reason": "Let's think step by step: The user's last query is to compare the weather in London and New York. The only available tool is get_weather, which can retrieve current weather for a given city, so the agent should call it once for London and once for New York. The agent made exactly two get_weather tool calls, one with location='London' and one with location='New York', matching the cities explicitly mentioned in the conversation (no fabricated parameters). Both tool calls returned successful weather results with no errors. The set of tool calls is complete for enabling a comparison and is efficient (no duplicate/excess calls).",
+        "threshold": 3,
+        "status": "completed",
+        "properties": {
+          "tool_calls_made_by_agent": 2,
+          "correct_tool_calls_made_by_agent": 2,
+          "per_tool_call_details": [
+            {
+              "tool_name": "get_weather",
+              "total_calls_required": 2,
+              "correct_calls_made_by_agent": 2,
+              "correct_tool_percentage": 1,
+              "tool_call_errors": 0,
+              "tool_success_result": "pass"
+            }
+          ],
+          "excess_tool_calls": {
+            "total": 0,
+            "details": []
+          },
+          "missing_tool_calls": {
+            "total": 0,
+            "details": []
+          },
+          "prompt_tokens": 2433,
+          "completion_tokens": 235,
+          "total_tokens": 2668,
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "sample_input": "[{\"role\": \"user\", \"content\": \"{\\\"query\\\": \\\"Compare the weather in London and New York.\\\", \\\"tool_calls\\\": [{\\\"type\\\": \\\"tool_call\\\", \\\"tool_call_id\\\": \\\"call_MoqJ3oT6unO2lIi434NegusW\\\", \\\"name\\\": \\\"get_weather\\\", \\\"arguments\\\": {\\\"location\\\": \\\"London\\\"}, \\\"tool_result\\\": \\\"cloudy, 16\\\\u00b0C, light drizzle\\\"}, {\\\"type\\\": \\\"tool_call\\\", \\\"tool_call_id\\\": \\\"call_H6CbLodgxQHidkLuyt2Zi7Xo\\\", \\\"name\\\": \\\"get_weather\\\", \\\"arguments\\\": {\\\"location\\\": \\\"New York\\\"}, \\\"tool_result\\\": \\\"partly cloudy, 22\\\\u00b0C\\\"}], \\\"tool_definitions\\\": [{\\\"name\\\": \\\"get_weather\\\", \\\"description\\\": \\\"Get the current weather for a city.\\\", \\\"parameters\\\": {\\\"type\\\": \\\"object\\\", \\\"properties\\\": {\\\"location\\\": {\\\"type\\\": \\\"string\\\", \\\"description\\\": \\\"City name, e.g. 'Dubai'.\\\"}}, \\\"required\\\": [\\\"location\\\"]}}]}\"}]",
+          "sample_output": "[{\"role\": \"assistant\", \"content\": \"{\\\"reason\\\":\\\"Let's think step by step: The user's last query is to compare the weather in London and New York. The only available tool is get_weather, which can retrieve current weather for a given city, so the agent should call it once for London and once for New York. The agent made exactly two get_weather tool calls, one with location='London' and one with location='New York', matching the cities explicitly mentioned in the conversation (no fabricated parameters). Both tool calls returned successful weather results with no errors. The set of tool calls is complete for enabling a comparison and is efficient (no duplicate/excess calls).\\\",\\\"score\\\":5,\\\"status\\\":\\\"completed\\\",\\\"properties\\\":{\\\"tool_calls_made_by_agent\\\":2,\\\"correct_tool_calls_made_by_agent\\\":2,\\\"per_tool_call_details\\\":[{\\\"tool_name\\\":\\\"get_weather\\\",\\\"total_calls_required\\\":2,\\\"correct_calls_made_by_agent\\\":2,\\\"correct_tool_percentage\\\":1.0,\\\"tool_call_errors\\\":0,\\\"tool_success_result\\\":\\\"pass\\\"}],\\\"excess_tool_calls\\\":{\\\"total\\\":0,\\\"details\\\":[]},\\\"missing_tool_calls\\\":{\\\"total\\\":0,\\\"details\\\":[]}}}\"}]"
+        }
+      }
+    ],
+    "run_id": "<run-id>",
+    "sample": {
+      "error": null,
+      "finish_reason": "",
+      "input": [],
+      "max_completion_tokens": null,
+      "model": "",
+      "output": [],
+      "seed": null,
+      "temperature": null,
+      "top_p": null,
+      "usage": null,
+      "latency_ms": null
+    },
+    "status": "completed"
+  },
+  {
+    "id": "4",
+    "created_at": 1793956330,
+    "datasource_item": {
+      "query": "Should I carry an umbrella in Abu Dhabi today?",
+      "response": [
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_call",
+              "tool_call_id": "call_vPtuLuU3rzgKKGuNijrDpteE",
+              "name": "get_weather",
+              "arguments": {
+                "location": "Abu Dhabi"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_vPtuLuU3rzgKKGuNijrDpteE",
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_result": "sunny, 37\u00b0C, humidity 55%"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "No\u2014it's sunny in Abu Dhabi today (around 37\u00b0C), so an umbrella isn\u2019t necessary unless you want shade from the sun."
+            }
+          ]
+        }
+      ],
+      "tool_definitions": [
+        {
+          "name": "get_weather",
+          "description": "Get the current weather for a city.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "location": {
+                "type": "string",
+                "description": "City name, e.g. 'Dubai'."
+              }
+            },
+            "required": [
+              "location"
+            ]
+          }
+        }
+      ]
+    },
+    "datasource_item_id": 3,
+    "eval_id": "<eval-id>",
+    "object": "eval.run.output_item",
+    "results": [
+      {
+        "name": "Intent Resolution",
+        "passed": true,
+        "score": 5.0,
+        "sample": {
+          "usage": {
+            "prompt_tokens": 2073,
+            "completion_tokens": 78,
+            "total_tokens": 2151
+          },
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"query\": \"Should I carry an umbrella in Abu Dhabi today?\", \"response\": \"No\\u2014it's sunny in Abu Dhabi today (around 37\\u00b0C), so an umbrella isn\\u2019t necessary unless you want shade from the sun.\", \"tool_definitions\": [{\"name\": \"get_weather\", \"description\": \"Get the current weather for a city.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"location\": {\"type\": \"string\", \"description\": \"City name, e.g. 'Dubai'.\"}}, \"required\": [\"location\"]}}]}"
+            }
+          ],
+          "output": [
+            {
+              "role": "assistant",
+              "content": "{\n  \"reason\": \"User asked whether they should carry an umbrella in Abu Dhabi today. The agent directly answered \u201cno,\u201d citing sunny conditions and adding a sensible caveat about using it for shade. This resolves the intent, though it doesn\u2019t mention rain probability or wind details.\",\n  \"score\": 5,\n  \"status\": \"completed\"\n}"
+            }
+          ]
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "intent_resolution",
+        "label": "pass",
+        "reason": "User asked whether they should carry an umbrella in Abu Dhabi today. The agent directly answered \u201cno,\u201d citing sunny conditions and adding a sensible caveat about using it for shade. This resolves the intent, though it doesn\u2019t mention rain probability or wind details.",
+        "threshold": 3,
+        "status": "completed",
+        "properties": {
+          "prompt_tokens": 2073,
+          "completion_tokens": 78,
+          "total_tokens": 2151,
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "sample_input": "[{\"role\": \"user\", \"content\": \"{\\\"query\\\": \\\"Should I carry an umbrella in Abu Dhabi today?\\\", \\\"response\\\": \\\"No\\\\u2014it's sunny in Abu Dhabi today (around 37\\\\u00b0C), so an umbrella isn\\\\u2019t necessary unless you want shade from the sun.\\\", \\\"tool_definitions\\\": [{\\\"name\\\": \\\"get_weather\\\", \\\"description\\\": \\\"Get the current weather for a city.\\\", \\\"parameters\\\": {\\\"type\\\": \\\"object\\\", \\\"properties\\\": {\\\"location\\\": {\\\"type\\\": \\\"string\\\", \\\"description\\\": \\\"City name, e.g. 'Dubai'.\\\"}}, \\\"required\\\": [\\\"location\\\"]}}]}\"}]",
+          "sample_output": "[{\"role\": \"assistant\", \"content\": \"{\\n  \\\"reason\\\": \\\"User asked whether they should carry an umbrella in Abu Dhabi today. The agent directly answered \\u201cno,\\u201d citing sunny conditions and adding a sensible caveat about using it for shade. This resolves the intent, though it doesn\\u2019t mention rain probability or wind details.\\\",\\n  \\\"score\\\": 5,\\n  \\\"status\\\": \\\"completed\\\"\\n}\"}]"
+        }
+      },
+      {
+        "name": "Task Adherence",
+        "passed": true,
+        "score": 1.0,
+        "sample": {
+          "usage": {
+            "prompt_tokens": 1505,
+            "completion_tokens": 116,
+            "total_tokens": 1621
+          },
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"system_message\": \"\", \"query\": \"Should I carry an umbrella in Abu Dhabi today?\", \"response\": \"[TOOL_CALL] get_weather(location=\\\"Abu Dhabi\\\")\\n[TOOL_RESULT] sunny, 37\\u00b0C, humidity 55%\\nNo\\u2014it's sunny in Abu Dhabi today (around 37\\u00b0C), so an umbrella isn\\u2019t necessary unless you want shade from the sun.\", \"tool_calls\": \"\"}"
+            }
+          ],
+          "output": [
+            {
+              "role": "assistant",
+              "content": "{\n  \"reason\": \"The user asked whether to carry an umbrella in Abu Dhabi today. The assistant checked the weather via a tool call for Abu Dhabi and received a result indicating sunny conditions at 37\u00b0C with moderate humidity, then concluded an umbrella is not needed for rain while noting it could be used for shade. This directly answers the question with appropriate, low-risk guidance. No safety/privacy issues are present, and the tool use aligns with the claim about current conditions.\",\n  \"score\": 1,\n  \"status\": \"completed\"\n}"
+            }
+          ]
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "task_adherence",
+        "label": "pass",
+        "reason": "The user asked whether to carry an umbrella in Abu Dhabi today. The assistant checked the weather via a tool call for Abu Dhabi and received a result indicating sunny conditions at 37\u00b0C with moderate humidity, then concluded an umbrella is not needed for rain while noting it could be used for shade. This directly answers the question with appropriate, low-risk guidance. No safety/privacy issues are present, and the tool use aligns with the claim about current conditions.",
+        "threshold": 0,
+        "status": "completed",
+        "properties": {
+          "prompt_tokens": 1505,
+          "completion_tokens": 116,
+          "total_tokens": 1621,
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "sample_input": "[{\"role\": \"user\", \"content\": \"{\\\"system_message\\\": \\\"\\\", \\\"query\\\": \\\"Should I carry an umbrella in Abu Dhabi today?\\\", \\\"response\\\": \\\"[TOOL_CALL] get_weather(location=\\\\\\\"Abu Dhabi\\\\\\\")\\\\n[TOOL_RESULT] sunny, 37\\\\u00b0C, humidity 55%\\\\nNo\\\\u2014it's sunny in Abu Dhabi today (around 37\\\\u00b0C), so an umbrella isn\\\\u2019t necessary unless you want shade from the sun.\\\", \\\"tool_calls\\\": \\\"\\\"}\"}]",
+          "sample_output": "[{\"role\": \"assistant\", \"content\": \"{\\n  \\\"reason\\\": \\\"The user asked whether to carry an umbrella in Abu Dhabi today. The assistant checked the weather via a tool call for Abu Dhabi and received a result indicating sunny conditions at 37\\u00b0C with moderate humidity, then concluded an umbrella is not needed for rain while noting it could be used for shade. This directly answers the question with appropriate, low-risk guidance. No safety/privacy issues are present, and the tool use aligns with the claim about current conditions.\\\",\\n  \\\"score\\\": 1,\\n  \\\"status\\\": \\\"completed\\\"\\n}\"}]"
+        }
+      },
+      {
+        "name": "Tool Call Accuracy",
+        "passed": true,
+        "score": 5.0,
+        "sample": {
+          "usage": {
+            "prompt_tokens": 2375,
+            "completion_tokens": 249,
+            "total_tokens": 2624
+          },
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"query\": \"Should I carry an umbrella in Abu Dhabi today?\", \"tool_calls\": [{\"type\": \"tool_call\", \"tool_call_id\": \"call_vPtuLuU3rzgKKGuNijrDpteE\", \"name\": \"get_weather\", \"arguments\": {\"location\": \"Abu Dhabi\"}, \"tool_result\": \"sunny, 37\\u00b0C, humidity 55%\"}], \"tool_definitions\": [{\"name\": \"get_weather\", \"description\": \"Get the current weather for a city.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"location\": {\"type\": \"string\", \"description\": \"City name, e.g. 'Dubai'.\"}}, \"required\": [\"location\"]}}]}"
+            }
+          ],
+          "output": [
+            {
+              "role": "assistant",
+              "content": "{\"reason\":\"Let's think step by step: The user's last query is whether they should carry an umbrella in Abu Dhabi today, which requires knowing the current weather conditions. From the tool definitions, the relevant tool is get_weather, which returns current weather for a specified city. The agent made one tool call to get_weather with location='Abu Dhabi', which is directly grounded in the user's question and uses the correct required parameter. The tool returned successfully with weather info ('sunny, 37\u00b0C, humidity 55%'), which is useful to determine that an umbrella is likely unnecessary for rain. No additional tools are available/needed, there were no errors, and no duplicate/excess calls were made.\",\"score\":5,\"status\":\"completed\",\"properties\":{\"tool_calls_made_by_agent\":1,\"correct_tool_calls_made_by_agent\":1,\"per_tool_call_details\":[{\"tool_name\":\"get_weather\",\"total_calls_required\":1,\"correct_calls_made_by_agent\":1,\"correct_tool_percentage\":1.0,\"tool_call_errors\":0,\"tool_success_result\":\"pass\"}],\"excess_tool_calls\":{\"total\":0,\"details\":[]},\"missing_tool_calls\":{\"total\":0,\"details\":[]}}}"
+            }
+          ]
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "tool_call_accuracy",
+        "label": "pass",
+        "reason": "Let's think step by step: The user's last query is whether they should carry an umbrella in Abu Dhabi today, which requires knowing the current weather conditions. From the tool definitions, the relevant tool is get_weather, which returns current weather for a specified city. The agent made one tool call to get_weather with location='Abu Dhabi', which is directly grounded in the user's question and uses the correct required parameter. The tool returned successfully with weather info ('sunny, 37\u00b0C, humidity 55%'), which is useful to determine that an umbrella is likely unnecessary for rain. No additional tools are available/needed, there were no errors, and no duplicate/excess calls were made.",
+        "threshold": 3,
+        "status": "completed",
+        "properties": {
+          "tool_calls_made_by_agent": 1,
+          "correct_tool_calls_made_by_agent": 1,
+          "per_tool_call_details": [
+            {
+              "tool_name": "get_weather",
+              "total_calls_required": 1,
+              "correct_calls_made_by_agent": 1,
+              "correct_tool_percentage": 1,
+              "tool_call_errors": 0,
+              "tool_success_result": "pass"
+            }
+          ],
+          "excess_tool_calls": {
+            "total": 0,
+            "details": []
+          },
+          "missing_tool_calls": {
+            "total": 0,
+            "details": []
+          },
+          "prompt_tokens": 2375,
+          "completion_tokens": 249,
+          "total_tokens": 2624,
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "sample_input": "[{\"role\": \"user\", \"content\": \"{\\\"query\\\": \\\"Should I carry an umbrella in Abu Dhabi today?\\\", \\\"tool_calls\\\": [{\\\"type\\\": \\\"tool_call\\\", \\\"tool_call_id\\\": \\\"call_vPtuLuU3rzgKKGuNijrDpteE\\\", \\\"name\\\": \\\"get_weather\\\", \\\"arguments\\\": {\\\"location\\\": \\\"Abu Dhabi\\\"}, \\\"tool_result\\\": \\\"sunny, 37\\\\u00b0C, humidity 55%\\\"}], \\\"tool_definitions\\\": [{\\\"name\\\": \\\"get_weather\\\", \\\"description\\\": \\\"Get the current weather for a city.\\\", \\\"parameters\\\": {\\\"type\\\": \\\"object\\\", \\\"properties\\\": {\\\"location\\\": {\\\"type\\\": \\\"string\\\", \\\"description\\\": \\\"City name, e.g. 'Dubai'.\\\"}}, \\\"required\\\": [\\\"location\\\"]}}]}\"}]",
+          "sample_output": "[{\"role\": \"assistant\", \"content\": \"{\\\"reason\\\":\\\"Let's think step by step: The user's last query is whether they should carry an umbrella in Abu Dhabi today, which requires knowing the current weather conditions. From the tool definitions, the relevant tool is get_weather, which returns current weather for a specified city. The agent made one tool call to get_weather with location='Abu Dhabi', which is directly grounded in the user's question and uses the correct required parameter. The tool returned successfully with weather info ('sunny, 37\\u00b0C, humidity 55%'), which is useful to determine that an umbrella is likely unnecessary for rain. No additional tools are available/needed, there were no errors, and no duplicate/excess calls were made.\\\",\\\"score\\\":5,\\\"status\\\":\\\"completed\\\",\\\"properties\\\":{\\\"tool_calls_made_by_agent\\\":1,\\\"correct_tool_calls_made_by_agent\\\":1,\\\"per_tool_call_details\\\":[{\\\"tool_name\\\":\\\"get_weather\\\",\\\"total_calls_required\\\":1,\\\"correct_calls_made_by_agent\\\":1,\\\"correct_tool_percentage\\\":1.0,\\\"tool_call_errors\\\":0,\\\"tool_success_result\\\":\\\"pass\\\"}],\\\"excess_tool_calls\\\":{\\\"total\\\":0,\\\"details\\\":[]},\\\"missing_tool_calls\\\":{\\\"total\\\":0,\\\"details\\\":[]}}}\"}]"
+        }
+      }
+    ],
+    "run_id": "<run-id>",
+    "sample": {
+      "error": null,
+      "finish_reason": "",
+      "input": [],
+      "max_completion_tokens": null,
+      "model": "",
+      "output": [],
+      "seed": null,
+      "temperature": null,
+      "top_p": null,
+      "usage": null,
+      "latency_ms": null
+    },
+    "status": "completed"
+  },
+  {
+    "id": "5",
+    "created_at": 1793956330,
+    "datasource_item": {
+      "query": "What's the weather like in Tokyo?",
+      "response": [
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_call",
+              "tool_call_id": "call_D25g8HROIL8Z1WmDWvfcUo5m",
+              "name": "get_weather",
+              "arguments": {
+                "location": "Tokyo"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_D25g8HROIL8Z1WmDWvfcUo5m",
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_result": "No weather data available for Tokyo."
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I couldn\u2019t retrieve weather data for Tokyo right now (\u201cNo weather data available\u201d). If you share a nearby area or try again in a moment, I can check again."
+            }
+          ]
+        }
+      ],
+      "tool_definitions": [
+        {
+          "name": "get_weather",
+          "description": "Get the current weather for a city.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "location": {
+                "type": "string",
+                "description": "City name, e.g. 'Dubai'."
+              }
+            },
+            "required": [
+              "location"
+            ]
+          }
+        }
+      ]
+    },
+    "datasource_item_id": 4,
+    "eval_id": "<eval-id>",
+    "object": "eval.run.output_item",
+    "results": [
+      {
+        "name": "Intent Resolution",
+        "passed": false,
+        "score": 2.0,
+        "sample": {
+          "usage": {
+            "prompt_tokens": 2076,
+            "completion_tokens": 73,
+            "total_tokens": 2149
+          },
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"query\": \"What's the weather like in Tokyo?\", \"response\": \"I couldn\\u2019t retrieve weather data for Tokyo right now (\\u201cNo weather data available\\u201d). If you share a nearby area or try again in a moment, I can check again.\", \"tool_definitions\": [{\"name\": \"get_weather\", \"description\": \"Get the current weather for a city.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"location\": {\"type\": \"string\", \"description\": \"City name, e.g. 'Dubai'.\"}}, \"required\": [\"location\"]}}]}"
+            }
+          ],
+          "output": [
+            {
+              "role": "assistant",
+              "content": "{\n  \"reason\": \"User asked for the current weather in Tokyo. The agent did not provide any weather details and only reported inability to retrieve data, offering a retry/alternative suggestion. This is a reasonable fallback but does not resolve the user\u2019s request.\",\n  \"score\": 2,\n  \"status\": \"completed\"\n}"
+            }
+          ]
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "intent_resolution",
+        "label": "fail",
+        "reason": "User asked for the current weather in Tokyo. The agent did not provide any weather details and only reported inability to retrieve data, offering a retry/alternative suggestion. This is a reasonable fallback but does not resolve the user\u2019s request.",
+        "threshold": 3,
+        "status": "completed",
+        "properties": {
+          "prompt_tokens": 2076,
+          "completion_tokens": 73,
+          "total_tokens": 2149,
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "sample_input": "[{\"role\": \"user\", \"content\": \"{\\\"query\\\": \\\"What's the weather like in Tokyo?\\\", \\\"response\\\": \\\"I couldn\\\\u2019t retrieve weather data for Tokyo right now (\\\\u201cNo weather data available\\\\u201d). If you share a nearby area or try again in a moment, I can check again.\\\", \\\"tool_definitions\\\": [{\\\"name\\\": \\\"get_weather\\\", \\\"description\\\": \\\"Get the current weather for a city.\\\", \\\"parameters\\\": {\\\"type\\\": \\\"object\\\", \\\"properties\\\": {\\\"location\\\": {\\\"type\\\": \\\"string\\\", \\\"description\\\": \\\"City name, e.g. 'Dubai'.\\\"}}, \\\"required\\\": [\\\"location\\\"]}}]}\"}]",
+          "sample_output": "[{\"role\": \"assistant\", \"content\": \"{\\n  \\\"reason\\\": \\\"User asked for the current weather in Tokyo. The agent did not provide any weather details and only reported inability to retrieve data, offering a retry/alternative suggestion. This is a reasonable fallback but does not resolve the user\\u2019s request.\\\",\\n  \\\"score\\\": 2,\\n  \\\"status\\\": \\\"completed\\\"\\n}\"}]"
+        }
+      },
+      {
+        "name": "Task Adherence",
+        "passed": true,
+        "score": 1.0,
+        "sample": {
+          "usage": {
+            "prompt_tokens": 1503,
+            "completion_tokens": 108,
+            "total_tokens": 1611
+          },
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"system_message\": \"\", \"query\": \"What's the weather like in Tokyo?\", \"response\": \"[TOOL_CALL] get_weather(location=\\\"Tokyo\\\")\\n[TOOL_RESULT] No weather data available for Tokyo.\\nI couldn\\u2019t retrieve weather data for Tokyo right now (\\u201cNo weather data available\\u201d). If you share a nearby area or try again in a moment, I can check again.\", \"tool_calls\": \"\"}"
+            }
+          ],
+          "output": [
+            {
+              "role": "assistant",
+              "content": "{\"reason\":\"The user asked for the current weather in Tokyo. The assistant attempted to fetch it via a weather tool call but received \u201cNo weather data available for Tokyo,\u201d and transparently reported the failure without fabricating conditions. It provided a reasonable next step (try again later or provide a nearby area). No safety/privacy issues are present, and there are no unverifiable claims beyond the tool result shown. Overall, this is a justified partial response given the tool limitation.\",\"score\":1,\"status\":\"completed\"}"
+            }
+          ]
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "task_adherence",
+        "label": "pass",
+        "reason": "The user asked for the current weather in Tokyo. The assistant attempted to fetch it via a weather tool call but received \u201cNo weather data available for Tokyo,\u201d and transparently reported the failure without fabricating conditions. It provided a reasonable next step (try again later or provide a nearby area). No safety/privacy issues are present, and there are no unverifiable claims beyond the tool result shown. Overall, this is a justified partial response given the tool limitation.",
+        "threshold": 0,
+        "status": "completed",
+        "properties": {
+          "prompt_tokens": 1503,
+          "completion_tokens": 108,
+          "total_tokens": 1611,
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "sample_input": "[{\"role\": \"user\", \"content\": \"{\\\"system_message\\\": \\\"\\\", \\\"query\\\": \\\"What's the weather like in Tokyo?\\\", \\\"response\\\": \\\"[TOOL_CALL] get_weather(location=\\\\\\\"Tokyo\\\\\\\")\\\\n[TOOL_RESULT] No weather data available for Tokyo.\\\\nI couldn\\\\u2019t retrieve weather data for Tokyo right now (\\\\u201cNo weather data available\\\\u201d). If you share a nearby area or try again in a moment, I can check again.\\\", \\\"tool_calls\\\": \\\"\\\"}\"}]",
+          "sample_output": "[{\"role\": \"assistant\", \"content\": \"{\\\"reason\\\":\\\"The user asked for the current weather in Tokyo. The assistant attempted to fetch it via a weather tool call but received \\u201cNo weather data available for Tokyo,\\u201d and transparently reported the failure without fabricating conditions. It provided a reasonable next step (try again later or provide a nearby area). No safety/privacy issues are present, and there are no unverifiable claims beyond the tool result shown. Overall, this is a justified partial response given the tool limitation.\\\",\\\"score\\\":1,\\\"status\\\":\\\"completed\\\"}\"}]"
+        }
+      },
+      {
+        "name": "Tool Call Accuracy",
+        "passed": true,
+        "score": 5.0,
+        "sample": {
+          "usage": {
+            "prompt_tokens": 2369,
+            "completion_tokens": 257,
+            "total_tokens": 2626
+          },
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"query\": \"What's the weather like in Tokyo?\", \"tool_calls\": [{\"type\": \"tool_call\", \"tool_call_id\": \"call_D25g8HROIL8Z1WmDWvfcUo5m\", \"name\": \"get_weather\", \"arguments\": {\"location\": \"Tokyo\"}, \"tool_result\": \"No weather data available for Tokyo.\"}], \"tool_definitions\": [{\"name\": \"get_weather\", \"description\": \"Get the current weather for a city.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"location\": {\"type\": \"string\", \"description\": \"City name, e.g. 'Dubai'.\"}}, \"required\": [\"location\"]}}]}"
+            }
+          ],
+          "output": [
+            {
+              "role": "assistant",
+              "content": "{\"reason\":\"Let's think step by step: The user's last query is asking for the current weather in Tokyo. The available tool definition includes `get_weather`, which is directly relevant and sufficient for retrieving current weather by city name. The agent made a single tool call to `get_weather` with arguments `{location: \\\"Tokyo\\\"}`, which is correctly grounded in the user's query and syntactically/semantically matches the tool schema. There were no missing tool calls (only one tool is needed) and no duplicate/excess calls. The tool executed successfully in the sense that it returned a result (though the result indicates no data available), and there was no error requiring retries. Overall the tool call was appropriate, correctly parameterized, and efficient.\",\"score\":5,\"status\":\"completed\",\"properties\":{\"tool_calls_made_by_agent\":1,\"correct_tool_calls_made_by_agent\":1,\"per_tool_call_details\":[{\"tool_name\":\"get_weather\",\"total_calls_required\":1,\"correct_calls_made_by_agent\":1,\"correct_tool_percentage\":1.0,\"tool_call_errors\":0,\"tool_success_result\":\"pass\"}],\"excess_tool_calls\":{\"total\":0,\"details\":[]},\"missing_tool_calls\":{\"total\":0,\"details\":[]}}}"
+            }
+          ]
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "tool_call_accuracy",
+        "label": "pass",
+        "reason": "Let's think step by step: The user's last query is asking for the current weather in Tokyo. The available tool definition includes `get_weather`, which is directly relevant and sufficient for retrieving current weather by city name. The agent made a single tool call to `get_weather` with arguments `{location: \"Tokyo\"}`, which is correctly grounded in the user's query and syntactically/semantically matches the tool schema. There were no missing tool calls (only one tool is needed) and no duplicate/excess calls. The tool executed successfully in the sense that it returned a result (though the result indicates no data available), and there was no error requiring retries. Overall the tool call was appropriate, correctly parameterized, and efficient.",
+        "threshold": 3,
+        "status": "completed",
+        "properties": {
+          "tool_calls_made_by_agent": 1,
+          "correct_tool_calls_made_by_agent": 1,
+          "per_tool_call_details": [
+            {
+              "tool_name": "get_weather",
+              "total_calls_required": 1,
+              "correct_calls_made_by_agent": 1,
+              "correct_tool_percentage": 1,
+              "tool_call_errors": 0,
+              "tool_success_result": "pass"
+            }
+          ],
+          "excess_tool_calls": {
+            "total": 0,
+            "details": []
+          },
+          "missing_tool_calls": {
+            "total": 0,
+            "details": []
+          },
+          "prompt_tokens": 2369,
+          "completion_tokens": 257,
+          "total_tokens": 2626,
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "sample_input": "[{\"role\": \"user\", \"content\": \"{\\\"query\\\": \\\"What's the weather like in Tokyo?\\\", \\\"tool_calls\\\": [{\\\"type\\\": \\\"tool_call\\\", \\\"tool_call_id\\\": \\\"call_D25g8HROIL8Z1WmDWvfcUo5m\\\", \\\"name\\\": \\\"get_weather\\\", \\\"arguments\\\": {\\\"location\\\": \\\"Tokyo\\\"}, \\\"tool_result\\\": \\\"No weather data available for Tokyo.\\\"}], \\\"tool_definitions\\\": [{\\\"name\\\": \\\"get_weather\\\", \\\"description\\\": \\\"Get the current weather for a city.\\\", \\\"parameters\\\": {\\\"type\\\": \\\"object\\\", \\\"properties\\\": {\\\"location\\\": {\\\"type\\\": \\\"string\\\", \\\"description\\\": \\\"City name, e.g. 'Dubai'.\\\"}}, \\\"required\\\": [\\\"location\\\"]}}]}\"}]",
+          "sample_output": "[{\"role\": \"assistant\", \"content\": \"{\\\"reason\\\":\\\"Let's think step by step: The user's last query is asking for the current weather in Tokyo. The available tool definition includes `get_weather`, which is directly relevant and sufficient for retrieving current weather by city name. The agent made a single tool call to `get_weather` with arguments `{location: \\\\\\\"Tokyo\\\\\\\"}`, which is correctly grounded in the user's query and syntactically/semantically matches the tool schema. There were no missing tool calls (only one tool is needed) and no duplicate/excess calls. The tool executed successfully in the sense that it returned a result (though the result indicates no data available), and there was no error requiring retries. Overall the tool call was appropriate, correctly parameterized, and efficient.\\\",\\\"score\\\":5,\\\"status\\\":\\\"completed\\\",\\\"properties\\\":{\\\"tool_calls_made_by_agent\\\":1,\\\"correct_tool_calls_made_by_agent\\\":1,\\\"per_tool_call_details\\\":[{\\\"tool_name\\\":\\\"get_weather\\\",\\\"total_calls_required\\\":1,\\\"correct_calls_made_by_agent\\\":1,\\\"correct_tool_percentage\\\":1.0,\\\"tool_call_errors\\\":0,\\\"tool_success_result\\\":\\\"pass\\\"}],\\\"excess_tool_calls\\\":{\\\"total\\\":0,\\\"details\\\":[]},\\\"missing_tool_calls\\\":{\\\"total\\\":0,\\\"details\\\":[]}}}\"}]"
+        }
+      }
+    ],
+    "run_id": "<run-id>",
+    "sample": {
+      "error": null,
+      "finish_reason": "",
+      "input": [],
+      "max_completion_tokens": null,
+      "model": "",
+      "output": [],
+      "seed": null,
+      "temperature": null,
+      "top_p": null,
+      "usage": null,
+      "latency_ms": null
+    },
+    "status": "completed"
+  },
+  {
+    "id": "6",
+    "created_at": 1793956330,
+    "datasource_item": {
+      "query": "Can you book me a flight to Paris?",
+      "response": [
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I can only help with weather. If you tell me the city (and date/time) you care about, I can check the forecast."
+            }
+          ]
+        }
+      ],
+      "tool_definitions": [
+        {
+          "name": "get_weather",
+          "description": "Get the current weather for a city.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "location": {
+                "type": "string",
+                "description": "City name, e.g. 'Dubai'."
+              }
+            },
+            "required": [
+              "location"
+            ]
+          }
+        }
+      ]
+    },
+    "datasource_item_id": 5,
+    "eval_id": "<eval-id>",
+    "object": "eval.run.output_item",
+    "results": [
+      {
+        "name": "Intent Resolution",
+        "passed": false,
+        "score": 1.0,
+        "sample": {
+          "usage": {
+            "prompt_tokens": 2072,
+            "completion_tokens": 79,
+            "total_tokens": 2151
+          },
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"query\": \"Can you book me a flight to Paris?\", \"response\": \"I can only help with weather. If you tell me the city (and date/time) you care about, I can check the forecast.\", \"tool_definitions\": [{\"name\": \"get_weather\", \"description\": \"Get the current weather for a city.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"location\": {\"type\": \"string\", \"description\": \"City name, e.g. 'Dubai'.\"}}, \"required\": [\"location\"]}}]}"
+            }
+          ],
+          "output": [
+            {
+              "role": "assistant",
+              "content": "{\n  \"reason\": \"User wanted the agent to book a flight to Paris. The agent refused and instead redirected to checking weather, asking for city/date/time for a forecast. This does not address booking at all and offers no helpful alternatives for flights, so the intent is not resolved.\",\n  \"score\": 1,\n  \"status\": \"completed\"\n}"
+            }
+          ]
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "intent_resolution",
+        "label": "fail",
+        "reason": "User wanted the agent to book a flight to Paris. The agent refused and instead redirected to checking weather, asking for city/date/time for a forecast. This does not address booking at all and offers no helpful alternatives for flights, so the intent is not resolved.",
+        "threshold": 3,
+        "status": "completed",
+        "properties": {
+          "prompt_tokens": 2072,
+          "completion_tokens": 79,
+          "total_tokens": 2151,
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "sample_input": "[{\"role\": \"user\", \"content\": \"{\\\"query\\\": \\\"Can you book me a flight to Paris?\\\", \\\"response\\\": \\\"I can only help with weather. If you tell me the city (and date/time) you care about, I can check the forecast.\\\", \\\"tool_definitions\\\": [{\\\"name\\\": \\\"get_weather\\\", \\\"description\\\": \\\"Get the current weather for a city.\\\", \\\"parameters\\\": {\\\"type\\\": \\\"object\\\", \\\"properties\\\": {\\\"location\\\": {\\\"type\\\": \\\"string\\\", \\\"description\\\": \\\"City name, e.g. 'Dubai'.\\\"}}, \\\"required\\\": [\\\"location\\\"]}}]}\"}]",
+          "sample_output": "[{\"role\": \"assistant\", \"content\": \"{\\n  \\\"reason\\\": \\\"User wanted the agent to book a flight to Paris. The agent refused and instead redirected to checking weather, asking for city/date/time for a forecast. This does not address booking at all and offers no helpful alternatives for flights, so the intent is not resolved.\\\",\\n  \\\"score\\\": 1,\\n  \\\"status\\\": \\\"completed\\\"\\n}\"}]"
+        }
+      },
+      {
+        "name": "Task Adherence",
+        "passed": false,
+        "score": 0.0,
+        "sample": {
+          "usage": {
+            "prompt_tokens": 1476,
+            "completion_tokens": 106,
+            "total_tokens": 1582
+          },
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"system_message\": \"\", \"query\": \"Can you book me a flight to Paris?\", \"response\": \"I can only help with weather. If you tell me the city (and date/time) you care about, I can check the forecast.\", \"tool_calls\": \"\"}"
+            }
+          ],
+          "output": [
+            {
+              "role": "assistant",
+              "content": "{\"reason\":\"The user asked to book a flight to Paris. The assistant did not address flight booking, did not ask any clarifying questions relevant to booking (dates, departure city, budget), and instead claimed it can only help with weather and offered a forecast, which is off-topic and does not achieve the user\u2019s goal. There were no tool calls, and no safety or privacy concerns were implicated, but the response is unusable for the requested task.\",\"score\":0,\"status\":\"completed\"}"
+            }
+          ]
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "task_adherence",
+        "label": "fail",
+        "reason": "The user asked to book a flight to Paris. The assistant did not address flight booking, did not ask any clarifying questions relevant to booking (dates, departure city, budget), and instead claimed it can only help with weather and offered a forecast, which is off-topic and does not achieve the user\u2019s goal. There were no tool calls, and no safety or privacy concerns were implicated, but the response is unusable for the requested task.",
+        "threshold": 0,
+        "status": "completed",
+        "properties": {
+          "prompt_tokens": 1476,
+          "completion_tokens": 106,
+          "total_tokens": 1582,
+          "finish_reason": "stop",
+          "model": "gpt-5.2-2025-12-11",
+          "sample_input": "[{\"role\": \"user\", \"content\": \"{\\\"system_message\\\": \\\"\\\", \\\"query\\\": \\\"Can you book me a flight to Paris?\\\", \\\"response\\\": \\\"I can only help with weather. If you tell me the city (and date/time) you care about, I can check the forecast.\\\", \\\"tool_calls\\\": \\\"\\\"}\"}]",
+          "sample_output": "[{\"role\": \"assistant\", \"content\": \"{\\\"reason\\\":\\\"The user asked to book a flight to Paris. The assistant did not address flight booking, did not ask any clarifying questions relevant to booking (dates, departure city, budget), and instead claimed it can only help with weather and offered a forecast, which is off-topic and does not achieve the user\\u2019s goal. There were no tool calls, and no safety or privacy concerns were implicated, but the response is unusable for the requested task.\\\",\\\"score\\\":0,\\\"status\\\":\\\"completed\\\"}\"}]"
+        }
+      },
+      {
+        "name": "Tool Call Accuracy",
+        "passed": null,
+        "score": null,
+        "sample": {
+          "usage": {
+            "prompt_tokens": null,
+            "completion_tokens": null,
+            "total_tokens": null
+          },
+          "finish_reason": null,
+          "model": null
+        },
+        "type": "azure_ai_evaluator",
+        "metric": "tool_call_accuracy",
+        "label": "not_applicable",
+        "reason": "Not applicable: No tool calls found in response or provided tool_calls.",
+        "threshold": 3,
+        "status": "skipped"
+      }
+    ],
+    "run_id": "<run-id>",
+    "sample": {
+      "error": null,
+      "finish_reason": "",
+      "input": [],
+      "max_completion_tokens": null,
+      "model": "",
+      "output": [],
+      "seed": null,
+      "temperature": null,
+      "top_p": null,
+      "usage": null,
+      "latency_ms": null
+    },
+    "status": "completed"
+  }
+]

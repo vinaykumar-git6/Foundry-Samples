@@ -1,0 +1,40 @@
+<!--
+    afg-customer-mcp: policy on the Customer REST API in APIM (the API whose operations the MCP server exposes as tools).
+    {{...}} placeholders are filled by setup.ps1.
+
+    1. Validates the caller's app-only token again (same rules as the MCP server: audience, client app, app role).
+       This keeps the REST API closed even if someone calls /{{API_PATH}} directly instead of through the MCP server.
+    2. Replaces the Authorization header with an access token for the Customer API obtained with API Management's
+       system-assigned managed identity (app role {{API_ROLE}}). The client's token never reaches the backend
+       (no token passthrough), and the backend only trusts tokens minted for APIM's identity.
+-->
+<policies>
+	<inbound>
+		<base />
+		<validate-azure-ad-token tenant-id="{{TENANT_ID}}" header-name="Authorization" failed-validation-httpcode="401" failed-validation-error-message="Unauthorized. A Microsoft Entra ID access token for the AFG Customer MCP server is required." output-token-variable-name="clientToken">
+			<client-application-ids>
+				<application-id>{{CLIENT_APP_ID}}</application-id>
+			</client-application-ids>
+			<audiences>
+				<audience>{{MCP_APP_ID}}</audience>
+				<audience>api://{{MCP_APP_ID}}</audience>
+			</audiences>
+			<required-claims>
+				<claim name="roles" match="any">
+					<value>{{MCP_ROLE}}</value>
+				</claim>
+			</required-claims>
+		</validate-azure-ad-token>
+		<set-backend-service backend-id="{{BACKEND_ID}}" />
+		<authentication-managed-identity resource="api://{{API_APP_ID}}" />
+	</inbound>
+	<backend>
+		<base />
+	</backend>
+	<outbound>
+		<base />
+	</outbound>
+	<on-error>
+		<base />
+	</on-error>
+</policies>
