@@ -131,9 +131,38 @@ Copy-Item config.local.example.ps1 config.local.ps1   # once; then fill in your 
 
 Example questions: *Show me details for customer C1001*, *What loyalty tier is James Carter?*,
 *Is Luca Rossi's account active?* The page shows the client token's claims, the answer, and every MCP tool call made
-through APIM. The header links to the **token flow simulation** (`/simulation`): an animated, step-by-step view of
-both tokens, with six failure scenarios (no token, wrong audience, unassigned app, APIM bypass, token passthrough
-misconfiguration, APIM identity without the backend role).
+through APIM. The header links to the **[interactive request playground](./simulation/index.html)** (`/simulation`):
+an offline, animated walkthrough of the application identities, tool path, and security decisions.
+
+### Interactive request playground
+
+Open [simulation/index.html](./simulation/index.html) directly in a browser, or visit
+http://localhost:8780/simulation while the agent portal is running. No Azure connection, credentials, frontend build,
+or additional packages are needed.
+
+* **Eight scenarios:** happy path, no token, wrong audience, unassigned client, exhausted request-rate window,
+  direct APIM bypass, token passthrough misconfiguration, and APIM missing the backend app role.
+* **Playback:** Play/Pause, Previous, Next, Reset, Replay, and 0.5x-4x speed. Select any trace row to jump directly
+  to a step. Keyboard shortcuts outside interactive controls: Space, Left/Right arrows, and R.
+* **Inspect:** click architecture components, or switch between Request, Tokens, and Checks. The separate identity
+  explorer compares the client, APIM managed identity, and Foundry access contracts.
+* **Presentation:** responsive layout with a horizontally scrollable architecture on small screens, keyboard
+  navigation, reduced-motion support, automatic light/dark mode, and a theme toggle. `?scoutTheme=light` or
+  `?scoutTheme=dark` chooses the initial theme.
+
+The happy path demonstrates one `get-customer` call. MCP discovery is compressed; name-based queries in the real
+agent may also execute `search-customers` and repeat the protected tool path. The two tool-path tokens are distinct
+from the additional Foundry token. Model traffic goes **directly from the agent to Foundry**, not through APIM.
+
+Payloads, timing, counters, and the request trace are illustrative and local to the page. A backend HTTP error may
+surface as an MCP protocol/tool error rather than the same outer HTTP status. No deployed telemetry integration
+or features of the separate Azure AI Gateway resource are implied.
+
+Focused simulation-model tests use the Node.js built-in runner (Node 18+; Node is needed only for these tests):
+
+```powershell
+node --test simulation\tests\simulation.test.mjs
+```
 
 How the agent gets its certificate: by default it reads `<client-cert-name>` from Key Vault at start-up (bootstrap
 with your Azure CLI identity) and keeps it in memory. On a host outside Azure, set `AFG_CLIENT_CERT_PATH` to a PEM/PFX
@@ -195,5 +224,15 @@ The shared API Management instance and Foundry account are kept.
 | [apim/](./apim) | MCP server and REST API policy templates |
 | [agent/](./agent) | Agent Framework agent, web portal, `mcp_check.py`, tests |
 | [soapui/](./soapui) | SoapUI project template (empty properties); setup writes the filled-in `.local.xml` copy |
-| [simulation/index.html](./simulation/index.html) | Animated, self-contained token-flow simulation (open the file, or http://localhost:8780/simulation): happy path plus 6 security scenarios |
+| [simulation/index.html](./simulation/index.html) | Self-contained request playground: animated architecture, 8 scenarios, token/policy inspectors, trace navigation, and identity explorer |
+| [simulation/tests/simulation.test.mjs](./simulation/tests/simulation.test.mjs) | Dependency-free model tests for protected routes, failure boundaries, token isolation, and replay |
 | [docs/CUSTOMER-GUIDE-AKS-MCP-APIM.md](./docs/CUSTOMER-GUIDE-AKS-MCP-APIM.md) | Generic customer guide: expose AKS-hosted APIs as MCP servers. Portal steps for Entra ID and APIM, permissions, checklists |
+
+## Built On + Thanks
+
+### Pattern inspiration
+
+The request playground's scenario-driven interaction is inspired by
+[Azure AI Gateway Labs - How Azure AI Gateway works](https://azure.github.io/aigateway/labs/00-how-ai-gateway-works/).
+The implementation, visual styling, and AFG-specific scenarios are original; no upstream code or content was copied.
+See [NOTICE.md](./NOTICE.md) for provenance.

@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An offline playground for user-delegated access through Foundry, API Management, Azure MCP Server and Azure Storage.">
+<title>OBO Storage | Request playground</title>
+<!-- Original implementation. Interaction inspiration: Azure AI Gateway Labs, Lab 00,
+     and the companion AFG playground in this repository. See ../NOTICE.md.
+     All identities, claims, records and traces are synthetic. -->
+<script>
+  (() => {
+    const param = new URLSearchParams(window.location.search).get("scoutTheme");
+    const theme =
+      param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-theme", theme);
+  })();
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --cp-bg: #f7f4ef;
+  --cp-bg-elevated: #fcfbf8;
+  --cp-surface: #ffffff;
+  --cp-surface-soft: #f5f5f5;
+  --cp-border: #dedede;
+  --cp-border-strong: #919191;
+  --cp-text: #242424;
+  --cp-text-muted: #5c5c5c;
+  --cp-text-soft: #6f6f6f;
+  --cp-accent: #b11f4b;
+  --cp-accent-hover: #9a1a41;
+  --cp-accent-soft: rgba(177, 31, 75, 0.08);
+  --cp-accent-fg: #ffffff;
+  --cp-success: #16a34a;
+  --cp-danger: #dc2626;
+  --cp-warning: #f59e0b;
+  --cp-link: #0078d4;
+  --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+  --cp-overlay: rgba(255, 255, 255, 0.8);
+  --cp-panel: rgba(255, 255, 255, 0.86);
+  --cp-panel-strong: rgba(255, 255, 255, 0.96);
+  --cp-sheen: rgba(255, 255, 255, 0.55);
+  --cp-highlight: rgba(177, 31, 75, 0.12);
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --cp-bg: #3d3b3a;
+  --cp-bg-elevated: #343231;
+  --cp-surface: #292929;
+  --cp-surface-soft: #2e2e2e;
+  --cp-border: #474747;
+  --cp-border-strong: #5f5f5f;
+  --cp-text: #dedede;
+  --cp-text-muted: #919191;
+  --cp-text-soft: #b0b0b0;
+  --cp-accent: #fd8ea1;
+  --cp-accent-hover: #fb7b91;
+  --cp-accent-soft: rgba(253, 142, 161, 0.14);
+  --cp-accent-fg: #1a1a1a;
+  --cp-success: #4ade80;
+  --cp-danger: #f87171;
+  --cp-warning: #fbbf24;
+  --cp-link: #4da6ff;
+  --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+  --cp-overlay: rgba(41, 41, 41, 0.88);
+  --cp-panel: rgba(41, 41, 41, 0.72);
+  --cp-panel-strong: rgba(41, 41, 41, 0.96);
+  --cp-sheen: rgba(255, 255, 255, 0.04);
+  --cp-highlight: rgba(253, 142, 161, 0.12);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cp-bg); color: var(--cp-text); font: 14px/1.6 "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif; }
+button, select { font: inherit; }
+button { cursor: pointer; border: 1px solid var(--cp-border); background: var(--cp-surface); color: var(--cp-text); border-radius: .625rem; padding: 8px 12px; }
+button:hover:not(:disabled) { border-color: var(--cp-accent); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 3px; }
+button.primary { background: var(--cp-accent); color: var(--cp-accent-fg); border-color: var(--cp-accent); font-weight: 650; }
+button.primary:hover { background: var(--cp-accent-hover); }
+a { color: var(--cp-link); text-underline-offset: 3px; }
+select { max-width: 100%; padding: 7px; color: var(--cp-text); background: var(--cp-surface); border: 1px solid var(--cp-border); border-radius: 6px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(30px, 3.4vw, 48px); line-height: 1.12; letter-spacing: -.04em; font-weight: 650; margin: 8px 0 16px; }
+h2 { font-size: 18px; font-weight: 650; }
+h3 { font-size: 14px; }
+code, pre, .mono { font-family: Consolas, "Courier New", Courier, monospace; }
+pre { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.8; }
+code { overflow-wrap: anywhere; }
+.shell { max-width: 1600px; margin: auto; padding: 0 32px; }
+.topbar { background: var(--cp-bg-elevated); border-bottom: 1px solid var(--cp-border); }
+.topbar .shell, .brand, nav { display: flex; align-items: center; gap: 16px; }
+.topbar .shell { justify-content: space-between; padding-top: 16px; padding-bottom: 16px; }
+.brand { font-weight: 650; gap: 10px; }
+.mark { background: var(--cp-accent); color: var(--cp-accent-fg); padding: 8px; border-radius: .625rem; font-size: 12px; }
+nav { font-size: 12px; }
+.small { font-size: 12px; color: var(--cp-text-muted); }
+.hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 40px 0 32px; }
+.eyebrow { color: var(--cp-accent); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; }
+.intro { color: var(--cp-text-muted); max-width: 760px; font-size: 15px; }
+.offline { border-left: 1px solid var(--cp-border); padding-left: 24px; min-width: 210px; font-size: 12px; color: var(--cp-text-muted); }
+.offline strong { color: var(--cp-success); }
+.card { background: var(--cp-surface); border: 1px solid var(--cp-border); border-radius: 16px; overflow: hidden; }
+.scenario-bar { padding: 24px; border-bottom: 1px solid var(--cp-border); }
+.section-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
+.section-heading { display: flex; align-items: center; gap: 12px; }
+.number { background: var(--cp-accent-soft); color: var(--cp-accent); border-radius: 6px; padding: 3px 8px; font: 12px Consolas, "Courier New", Courier, monospace; }
+.scenario-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.scenario-list button { padding: 6px 11px; border-radius: 100px; font-size: 12px; }
+button[aria-pressed="true"] { border-color: var(--cp-accent); color: var(--cp-accent); background: var(--cp-accent-soft); }
+.scenario-description { margin-top: 12px; min-height: 20px; }
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+.flow-pane { min-width: 0; }
+.canvas-heading { padding: 20px 24px 0; display: flex; gap: 10px; justify-content: space-between; align-items: center; }
+.pill { border: 1px solid var(--cp-border); border-radius: 100px; font-size: 10px; color: var(--cp-text-muted); padding: 2px 8px; }
+.diagram-scroll { overflow-x: auto; padding: 8px; }
+.diagram { position: relative; min-width: 960px; aspect-ratio: 1280 / 440; }
+.diagram > svg { position: absolute; width: 100%; height: 100%; inset: 0; }
+.zone { fill: var(--cp-bg-elevated); stroke: var(--cp-border); stroke-dasharray: 4 5; }
+.zone-label { fill: var(--cp-text-soft); font: 10px "Segoe UI", Aptos, Calibri, sans-serif; letter-spacing: 1px; }
+.wire { fill: none; stroke: var(--cp-border); stroke-width: 2; }
+#active-path { fill: none; stroke: var(--cp-accent); stroke-width: 3; }
+#active-path.blocked { stroke: var(--cp-danger); }
+#packet { fill: var(--cp-accent); stroke: var(--cp-surface); stroke-width: 3; }
+#packet.blocked { fill: var(--cp-danger); }
+.node { position: absolute; transform: translate(-50%, -50%); width: 10.5%; padding: 12px 4px; background: var(--cp-surface); font-size: 12px; line-height: 1.35; }
+.node .icon { display: grid; place-items: center; margin: 0 auto 6px; width: 30px; height: 30px; border-radius: 8px; color: var(--cp-accent); background: var(--cp-accent-soft); font: 600 12px Consolas, "Courier New", Courier, monospace; }
+.node strong, .node small { display: block; }
+.node small { font-size: 10px; color: var(--cp-text-muted); margin-top: 4px; overflow-wrap: anywhere; }
+.node.visited { border-color: var(--cp-border-strong); }
+.node.active { border-color: var(--cp-accent); outline: 3px solid var(--cp-accent-soft); }
+.node.blocked { border-color: var(--cp-danger); }
+.node.blocked .icon { color: var(--cp-danger); }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; padding: 0 24px 16px; color: var(--cp-text-muted); font-size: 11px; }
+.legend i { display: inline-block; vertical-align: middle; width: 18px; height: 2px; margin-right: 5px; background: var(--cp-accent); }
+.live-strip { display: flex; align-items: center; gap: 14px; margin: 0 24px 20px; padding: 14px; min-height: 90px; background: var(--cp-bg-elevated); border: 1px solid var(--cp-border); border-radius: .625rem; }
+.live-code { color: var(--cp-accent); font: 650 14px Consolas, "Courier New", Courier, monospace; overflow-wrap: anywhere; min-width: 54px; max-width: 110px; }
+.live-strip[data-kind="blocked"] .live-code { color: var(--cp-danger); }
+.live-strip[data-kind="success"] .live-code { color: var(--cp-success); }
+#live-title { font-weight: 650; font-size: 13px; }
+.progress-track { height: 3px; background: var(--cp-border); }
+#progress-fill { height: 100%; width: 0; background: var(--cp-accent); transition: width .2s; }
+.playback { padding: 16px 24px; border-bottom: 1px solid var(--cp-border); background: var(--cp-bg-elevated); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; align-items: center; }
+.transport { display: flex; flex-wrap: wrap; gap: 6px; }
+.transport button { font-size: 12px; }
+#play { min-width: 98px; }
+.trace { padding: 20px 24px; }
+.trace-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 210px; overflow-y: auto; padding: 4px; }
+.trace-step { display: flex; gap: 8px; text-align: left; align-items: center; font-size: 11px; color: var(--cp-text-muted); padding: 8px; }
+.trace-step .index { font-family: Consolas, "Courier New", Courier, monospace; min-width: 18px; }
+.trace-step[aria-current="step"] { background: var(--cp-accent-soft); border-color: var(--cp-accent); color: var(--cp-text); }
+.trace-step.done .index { color: var(--cp-success); }
+.trace-step.failed .index { color: var(--cp-danger); }
+.inspector { padding: 20px; border-left: 1px solid var(--cp-border); background: var(--cp-bg-elevated); min-width: 0; }
+.tablist { display: flex; border-bottom: 1px solid var(--cp-border); margin: 12px 0 16px; }
+.tablist button { background: none; border: 0; border-bottom: 2px solid var(--cp-bg-elevated); border-radius: 0; font-size: 12px; color: var(--cp-text-muted); }
+.tablist button[aria-selected="true"] { border-bottom-color: var(--cp-accent); color: var(--cp-accent); }
+.inspector-title { font-size: 18px; font-weight: 650; line-height: 1.35; margin: 6px 0 12px; }
+.payload { margin-top: 16px; padding: 12px; background: var(--cp-surface); border: 1px solid var(--cp-border); border-radius: .625rem; }
+.checks { list-style: none; margin: 12px 0 0; padding: 0; }
+.checks li { padding: 8px 0; border-bottom: 1px solid var(--cp-border); font-size: 12px; }
+.checks strong { color: var(--cp-success); }
+.checks .fail strong { color: var(--cp-danger); }
+.note { margin-top: 16px; padding: 12px; border-left: 2px solid var(--cp-accent); background: var(--cp-accent-soft); font-size: 12px; color: var(--cp-text-muted); }
+.token-switch { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+.token-switch button { font-size: 11px; padding: 5px 8px; }
+dl { margin: 12px 0 0; font-size: 12px; }
+.claim-row { padding: 8px 0; border-bottom: 1px solid var(--cp-border); }
+dt { color: var(--cp-text-muted); font: 11px Consolas, "Courier New", Courier, monospace; }
+dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+dd.user-claim { color: var(--cp-accent); font-weight: 650; }
+.metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0 32px; }
+.metric { padding: 14px 20px; background: var(--cp-bg-elevated); border: 1px solid var(--cp-border); border-radius: .625rem; display: flex; align-items: baseline; gap: 12px; }
+.metric strong { color: var(--cp-accent); font: 650 24px Consolas, "Courier New", Courier, monospace; }
+.explorer { padding: 24px; margin-bottom: 24px; }
+.identity-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; }
+.identity-list { display: flex; flex-direction: column; gap: 8px; }
+.identity-list button { text-align: left; font-size: 12px; }
+.identity-list span { display: block; color: var(--cp-text-muted); font-size: 11px; }
+.identity-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.learning { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 24px; }
+.learning h3 { margin: 6px 0; }
+.learning p:not(.eyebrow), details { color: var(--cp-text-muted); font-size: 12px; }
+details { border-top: 1px solid var(--cp-border); padding: 20px 0; }
+details p { margin-top: 12px; max-width: 1100px; }
+summary { cursor: pointer; color: var(--cp-text); }
+footer { border-top: 1px solid var(--cp-border); padding: 20px 0; color: var(--cp-text-muted); font-size: 11px; }
+.skip { position: absolute; top: -100px; padding: 8px; background: var(--cp-surface); z-index: 2; }
+.skip:focus { top: 8px; left: 8px; }
+[hidden] { display: none !important; }
+@media (min-width: 1700px) { .diagram { min-width: 0; } }
+@media (max-width: 1150px) {
+  .workspace { grid-template-columns: 1fr; }
+  .inspector { border-left: 0; border-top: 1px solid var(--cp-border); }
+  .hero { align-items: flex-start; }
+}
+@media (max-width: 650px) {
+  .shell { padding: 0 16px; }
+  .topbar .shell, .hero { flex-direction: column; align-items: flex-start; }
+  nav { flex-wrap: wrap; gap: 12px; }
+  .hero { padding: 28px 0; }
+  .offline { border: 0; padding: 0; }
+  .scenario-bar, .explorer { padding: 16px; }
+  .canvas-heading, .playback, .trace { padding-left: 16px; padding-right: 16px; }
+  .canvas-heading { flex-wrap: wrap; }
+  .live-strip { margin-left: 16px; margin-right: 16px; }
+  .trace-list, .identity-layout, .identity-columns, .learning { grid-template-columns: 1fr; }
+  .metrics { gap: 6px; }
+  .metric { padding: 12px 8px; flex-direction: column; gap: 0; }
+  .metric span { font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+<a href="#playground" class="skip">Skip to simulation</a>
+<header class="topbar"><div class="shell">
+  <div class="brand"><span class="mark">OBO</span><span>Storage access <span class="small">/ interactive lab</span></span></div>
+  <nav aria-label="Page links"><a href="index.html">Original simulation</a><a href="#identities">Explore tokens</a><button type="button" id="theme">Dark mode</button></nav>
+</div></header>
+<main class="shell">
+  <section class="hero" aria-labelledby="heading">
+    <div><p class="eyebrow">obo-poc-sa / User delegation</p><h1 id="heading">Your identity. Every hop.</h1><p class="intro">Follow a storage request through Foundry, API Management and Azure MCP Server. The audience changes. The caller changes. The user stays you. See exactly where a broken trust contract stops the request.</p></div>
+    <div class="offline"><p><strong>100% offline simulation</strong></p><p>No sign-in. No real tokens.</p><p>No Azure requests or resources.</p></div>
+  </section>
+  <section class="card" id="playground" aria-labelledby="playground-heading">
+    <div class="scenario-bar">
+      <div class="section-head"><div class="section-heading"><span class="number">01</span><h2 id="playground-heading">Follow a request</h2></div>
+        <label class="small">Operation <select id="operation"><option value="containers">List containers</option><option value="accounts">List accounts</option><option value="inspect">Inspect account</option></select></label>
+      </div>
+      <div id="scenarios" class="scenario-list" role="group" aria-label="Request scenario"></div>
+      <p class="small scenario-description" id="scenario-description"></p>
+    </div>
+    <div class="workspace">
+      <div class="flow-pane">
+        <div class="canvas-heading"><strong id="scenario-heading"></strong><span class="pill">APIM validates T2 / never replaces it</span></div>
+        <div class="diagram-scroll" tabindex="0" role="region" aria-label="Request architecture; scroll horizontally on smaller screens">
+          <div class="diagram" id="diagram">
+            <svg viewBox="0 0 1280 440" role="img" aria-labelledby="diagram-title diagram-description">
+              <title id="diagram-title">User-delegated storage request architecture</title>
+              <desc id="diagram-description">Browser to local proxy, Foundry agent, API Management and Azure MCP Server. Entra issues audience-specific tokens. MCP calls ARM publicly and Blob storage through a private endpoint.</desc>
+              <rect class="zone" x="14" y="185" width="350" height="152" rx="16"></rect><text class="zone-label" x="30" y="207">YOUR DEVICE / LOOPBACK</text>
+              <rect class="zone" x="390" y="185" width="160" height="152" rx="16"></rect><text class="zone-label" x="405" y="207">FOUNDRY</text>
+              <rect class="zone" x="580" y="185" width="160" height="152" rx="16"></rect><text class="zone-label" x="596" y="207">APIM GATEWAY</text>
+              <rect class="zone" x="770" y="185" width="360" height="240" rx="16"></rect><text class="zone-label" x="790" y="207">VNET / APIM-ONLY INGRESS</text>
+              <path class="wire" d="M90 265 H850 M850 265 L1050 355 H1210 M850 265 Q950 100 1135 100 M90 265 Q90 95 660 95 M470 265 Q470 95 660 95 M850 265 Q850 95 660 95"></path>
+              <path id="active-path" d="" hidden></path><circle id="packet" r="7" hidden></circle>
+            </svg>
+          </div>
+        </div>
+        <div class="legend"><span><i></i>Current request hop</span><span>Click any component to inspect its responsibility</span><span>ARM is public; Blob uses a private endpoint</span></div>
+        <div class="live-strip" id="live-strip" aria-live="polite" aria-atomic="true"><span class="live-code" id="live-code">READY</span><div><p id="live-title">A user request, not a service account</p><p class="small" id="live-description">Choose a scenario, then press Play or Next.</p></div></div>
+        <div class="progress-track" id="progress" role="progressbar" aria-label="Request progress" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0"><div id="progress-fill"></div></div>
+        <div class="playback">
+          <div class="transport"><button type="button" id="reset" title="Reset (R)">&#8634; Reset</button><button type="button" id="prev" aria-label="Previous step" title="Previous step (Left arrow)">&#8592;</button><button type="button" id="play" class="primary" title="Play / pause (Space)">&#9654; Play</button><button type="button" id="next" title="Next step (Right arrow)">Next &#8594;</button></div>
+          <label class="small">Speed <select id="speed"><option value="0.5">0.5&#215;</option><option value="1" selected>1&#215;</option><option value="2">2&#215;</option><option value="4">4&#215;</option></select></label>
+        </div>
+        <div class="trace"><div class="section-head"><h3>Request trace <span class="small">/ illustrative, not live telemetry</span></h3><span class="small mono" id="step-count">0 / 0</span></div><div id="trace" class="trace-list" role="group" aria-label="Jump to a request step"></div></div>
+      </div>
+      <aside class="inspector" aria-label="Request inspector">
+        <h3>Under the hood</h3>
+        <div class="tablist" role="tablist" aria-label="Inspector view">
+          <button type="button" id="tab-request" role="tab" aria-selected="true" aria-controls="panel-request">Request</button>
+          <button type="button" id="tab-tokens" role="tab" aria-selected="false" aria-controls="panel-tokens" tabindex="-1">Tokens</button>
+          <button type="button" id="tab-checks" role="tab" aria-selected="false" aria-controls="panel-checks" tabindex="-1">Checks</button>
+        </div>
+        <div id="panel-request" role="tabpanel" aria-labelledby="tab-request"></div>
+        <div id="panel-tokens" role="tabpanel" aria-labelledby="tab-tokens" hidden></div>
+        <div id="panel-checks" role="tabpanel" aria-labelledby="tab-checks" hidden></div>
+      </aside>
+    </div>
+  </section>
+  <section class="metrics" aria-label="Current simulated request counters">
+    <div class="metric"><strong id="metric-tokens">0</strong><span>Access tokens issued</span></div>
+    <div class="metric"><strong id="metric-reads">0</strong><span>Azure read attempts</span></div>
+    <div class="metric"><strong id="metric-checks">0</strong><span>Checks passed</span></div>
+  </section>
+  <section class="card explorer" id="identities" aria-labelledby="identity-heading">
+    <div class="section-head"><div class="section-heading"><span class="number">02</span><h2 id="identity-heading">Different audience. Same user.</h2></div><span class="small">Synthetic claim contracts / not captured tokens</span></div>
+    <div class="identity-layout"><div class="identity-list" role="group" aria-label="Token contract">
+      <button type="button" data-identity="T1" aria-pressed="true"><strong>T1 / Browser to Foundry</strong><span>Public client / PKCE</span></button>
+      <button type="button" data-identity="T2" aria-pressed="false"><strong>T2 / Agent through APIM to MCP</strong><span>Agent identity / user delegation</span></button>
+      <button type="button" data-identity="T3" aria-pressed="false"><strong>T3 / MCP to Resource Manager</strong><span>OBO / management plane</span></button>
+      <button type="button" data-identity="T4" aria-pressed="false"><strong>T4 / MCP to Blob storage</strong><span>OBO / data plane</span></button>
+    </div><div id="identity-detail"></div></div>
+  </section>
+  <section class="learning" aria-label="Key takeaways">
+    <article><p class="eyebrow">01 / Delegation is not authorization</p><h3>Consent lets the exchange happen</h3><p>Grant a: client to blueprint. Grant b: agent identity to MCP. Grant c: MCP to ARM and Storage. None grants access to your storage data; user RBAC still decides.</p></article>
+    <article><p class="eyebrow">02 / Validate, then pass through</p><h3>APIM is not the token broker</h3><p>It checks tenant, audience, delegated scope and agent caller, then rate-limits by user oid. MCP receives the same T2, revalidates it and performs its own OBO exchange.</p></article>
+    <article><p class="eyebrow">03 / A credential is not a data identity</p><h3>No service gets storage RBAC</h3><p>The managed identity supplies the MCP app's federated credential, not an app-only storage token. ARM and Storage see your oid; private networking is a separate requirement.</p></article>
+  </section>
+  <details><summary>What this simulation does (and does not) prove</summary>
+    <p>This deterministic teaching model makes no network requests and contains no tenant IDs, resource IDs, secrets, customer information or real access tokens. JWT signature and expiry checks are narrated, not cryptographically executed. All claims, records and counters are synthetic. Real token caches can reduce token issuance.</p>
+    <p>List accounts uses ARM (T3); list containers uses Blob storage (T4); inspect account uses both. MCP discovery and streaming are compressed. Failure codes belong to the illustrated boundary, not necessarily the outer HTTP response: Foundry can return consent requests, and MCP can wrap downstream errors as tool errors. An exhausted per-user quota illustrates 429, not an exact concurrent request threshold.</p>
+    <p>The deployed policy requires delegated scp and pins the agent caller after setup step 2. App-only is shown only as a rejected hypothetical request; it is not another supported deployment mode. The original simulation retains its separate app-only comparison. Public storage access stays disabled, and only the storage namespace has the private-IP SSRF exception.</p>
+    <p>The reference lab demonstrates a different gateway product and model-routing features. This project publishes an existing MCP server through an Azure API Management service. No model alias routing, APIM managed-identity token replacement, automatic remediation or live security verification is implied here.</p>
+  </details>
+</main>
+<footer><div class="shell">OBO Storage / Offline request playground. Interaction inspired by <a href="https://azure.github.io/aigateway/labs/00-how-ai-gateway-works/" target="_blank" rel="noopener noreferrer">Azure AI Gateway Labs / Lab 00</a>. <a href="index.html">Open the unchanged original simulation</a>.</div></footer>
+<script id="simulation-model">
+'use strict';
+const OBO = (() => {
+  const nodes = [
+    { id: 'browser', x: 90, y: 265, name: 'You / browser', sub: 'MSAL / PKCE', icon: 'U', detail: 'The public client signs you in and holds T1 only in memory. An Azure Portal session can provide SSO, but its token is never reused.' },
+    { id: 'proxy', x: 280, y: 265, name: 'Local proxy', sub: '127.0.0.1:8765', icon: '>_', detail: 'Accepts fixed operation IDs and validated account names from the same origin. Forwards T1 unchanged; never signs in through Azure CLI or uses account keys.' },
+    { id: 'agent', x: 470, y: 265, name: 'Foundry agent', sub: 'AgentOnBehalfOfUser', icon: 'AI', detail: 'Validates the AgentBlueprint token, chooses an allowed read-only tool and uses its agent identity to exchange T1 for T2.' },
+    { id: 'apim', x: 660, y: 265, name: 'API Management', sub: 'Validate / rate limit', icon: 'GW', detail: 'Validates the tenant, MCP audience, delegated scope and agent caller. Limits by user oid and forwards Authorization unchanged. This gateway does not acquire a backend token.' },
+    { id: 'mcp', x: 850, y: 265, name: 'Azure MCP Server', sub: 'Container App / read-only', icon: '{}', detail: 'Ingress allows only APIM outbound IP. MCP revalidates T2 and exchanges it for resource-specific user tokens. The managed identity is a federated credential of the app, not the storage data caller.' },
+    { id: 'entra', x: 660, y: 95, name: 'Microsoft Entra ID', sub: 'Issuer / delegated grants', icon: 'ID', detail: 'Issues T1, then OBO tokens T2 and T3/T4 with the same signed-in user oid. Three delegated consent links are required; consent does not grant Azure RBAC.' },
+    { id: 'arm', x: 1135, y: 100, name: 'Resource Manager', sub: 'Public / account metadata', icon: 'ARM', detail: 'Authorizes management-plane reads against your Azure RBAC. Reader or another role with the necessary read action permits account discovery; it does not grant Blob data access.' },
+    { id: 'pe', x: 1050, y: 355, name: 'Private endpoint', sub: 'Blob / private DNS', icon: 'NET', detail: 'Private DNS resolves the Blob endpoint to a reachable private endpoint. The storage namespace SSRF exception permits this private-IP destination; it grants no data permission.' },
+    { id: 'storage', x: 1210, y: 355, name: 'Azure Storage', sub: 'Blob / your RBAC', icon: 'SA', detail: 'Public access is disabled. Blob storage authorizes T4 as you. Storage Blob Data Reader permits listing containers; Owner or Contributor alone is not a Blob data-plane role.' },
+  ];
+  const user = 'demo-user-oid (you)';
+  const tokens = {
+    T1: { name: 'Browser to agent blueprint', how: 'Authorization code + PKCE; grant a', audience: '<blueprint-app-id>', scope: 'access_agent', caller: '<public-client-app-id>', oid: user, note: 'Public client; no secret. T1 is for the blueprint, not MCP, ARM or Storage.' },
+    T2: { name: 'Agent through APIM to MCP', how: 'OBO by agent identity using T1; grant b', audience: '<mcp-app-id>', scope: 'Mcp.Tools.ReadWrite', caller: '<agent-identity-client-id>', oid: user, note: 'Exactly the same T2 crosses APIM and reaches MCP. The broad scope name does not override the read-only server and tool allowlist.' },
+    T3: { name: 'MCP to Azure Resource Manager', how: 'OBO by MCP app using T2; grant c (ARM)', audience: 'https://management.azure.com', scope: 'user_impersonation', caller: '<mcp-app-id>', oid: user, note: 'Management-plane token: user RBAC permits account reads. This is not a Blob data-plane token.' },
+    T4: { name: 'MCP to Azure Blob storage', how: 'OBO by MCP app using T2; grant c (Storage)', audience: 'https://storage.azure.com', scope: 'user_impersonation', caller: '<mcp-app-id>', oid: user, note: 'Storage evaluates your data-plane RBAC, not the agent identity or the MCP managed identity.' },
+    wrong: { name: 'Wrong resource token (injected fault)', how: 'Illustrative unrelated Azure CLI token, substituted for T2', audience: 'https://management.azure.com', scope: 'user_impersonation', caller: '<azure-cli-client-id>', oid: user, note: 'Even a signed user token from the correct tenant is invalid for the MCP audience.' },
+    app: { name: 'App-only token (hypothetical fault)', how: 'Illustrative service token substituted for delegated T2', audience: '<mcp-app-id>', role: 'Mcp.Tools.Read.All (hypothetical)', caller: '<agent-identity-client-id>', oid: '<agent-service-principal-oid> (not you)', note: 'No delegated scp. This deployment has no such app-only role grant; this is a teaching comparison, not a supported mode.' },
+    caller: { name: 'Wrong caller token (injected fault)', how: 'Illustrative delegated token from a different client', audience: '<mcp-app-id>', scope: 'Mcp.Tools.ReadWrite', caller: '<other-client-app-id>', oid: user, note: 'The tenant, audience and scope are not enough: APIM also pins the agent identity client ID.' },
+  };
+  const operations = {
+    containers: { name: 'List containers', arm: false, blob: true, prompt: 'List containers in demostorage.', tool: 'storage_blob_container_get' },
+    accounts: { name: 'List accounts', arm: true, blob: false, prompt: 'List storage accounts I can access.', tool: 'storage_account_get' },
+    inspect: { name: 'Inspect account', arm: true, blob: true, prompt: 'Inspect demostorage and list its containers.', tool: 'storage_account_get + storage_blob_container_get' },
+  };
+  const scenarios = [
+    { id: 'happy', name: 'Happy path', description: 'All consent, policy, network and user RBAC requirements pass. Only synthetic results are returned.' },
+    { id: 'consent-b', name: 'Missing agent consent', description: 'Grant b is missing: the agent cannot exchange T1 for an MCP user token.' },
+    { id: 'consent-c', name: 'Missing Azure consent', description: 'Grant c is missing for the first downstream Azure resource; MCP cannot complete OBO.' },
+    { id: 'wrongaud', name: 'Wrong audience', description: 'A misconfigured caller substitutes an ARM token for T2. APIM rejects it before MCP.' },
+    { id: 'wrongcaller', name: 'Wrong agent caller', description: 'A delegated token has the right audience and scope but comes from an untrusted client.' },
+    { id: 'apponly', name: 'App-only token', description: 'A hypothetical service token has roles instead of delegated scp. This OBO policy rejects it.' },
+    { id: 'ratelimit', name: 'User quota exhausted', description: 'Authentication succeeds, but this user oid has exhausted the configured per-minute window (default 60).' },
+    { id: 'bypass', name: 'Bypass APIM', description: 'A direct internet caller targets Container Apps. Its source IP is not APIM; ingress refuses it.' },
+    { id: 'network', name: 'No private endpoint', description: 'T4 is valid, but the account has public network access disabled and no usable private endpoint.', blobOnly: true },
+    { id: 'rbac', name: 'Missing user RBAC', description: 'Consent and tokens are valid. Azure refuses the first read because your required role is missing.' },
+  ];
+  const check = (label, pass = true) => ({ label, pass });
+  const step = (id, from, to, title, detail, extra = {}) => ({ id, from, to, title, detail, code: 'HOP', checks: [], ...extra });
+  function getSteps(scenarioId = 'happy', operationId = 'containers') {
+    const op = operations[operationId];
+    const scenario = scenarios.find(item => item.id === scenarioId);
+    if (!op || !scenario) throw new RangeError('Unknown simulation operation or scenario');
+    if (scenario.blobOnly && !op.blob) throw new RangeError('This scenario requires a Blob operation');
+    const steps = [
+      step('signin', 'browser', 'entra', 'Sign in as yourself', 'MSAL uses authorization code + PKCE with the public client. Grant a authorizes access_agent on the agent blueprint.', { code: 'PKCE', checks: [check('Grant a: client to blueprint')] }),
+      step('t1', 'entra', 'browser', 'T1 issued for the agent', 'The browser holds T1 in memory. Its oid identifies you; the audience is the agent blueprint.', { code: 'T1', token: 'T1', issue: 'T1' }),
+      step('proxy', 'browser', 'proxy', 'Select a read-only operation', 'The same-origin loopback proxy accepts a fixed operation ID, not arbitrary prompts or endpoints.', { token: 'T1', payload: { method: 'POST /api/operation', operation: { containers: 'list-containers', accounts: 'list-accounts', inspect: 'inspect-account' }[operationId], ...(op.blob ? { account: 'demostorage' } : {}), Authorization: 'Bearer <synthetic T1>' } }),
+      step('agent', 'proxy', 'agent', 'Forward the same T1 to Foundry', 'The local proxy uses the selected fixed prompt and forwards the caller token unchanged. No Azure CLI identity, service account or account key is used.', { token: 'T1', payload: { prompt: op.prompt, store: false } }),
+      step('validate-t1', 'agent', 'agent', 'Validate user access; select tools', 'AgentBlueprint accepts T1 for its blueprint. The model chooses allowed storage tools; only two read-only tools are exposed.', { code: 'CHECK', token: 'T1', checks: [check('Tenant, signature and lifetime'), check('aud = agent blueprint'), check('scp includes access_agent')], payload: { selectedTool: op.tool } }),
+      step('exchange-t2', 'agent', 'entra', 'Agent requests an MCP user token', 'The AgentOnBehalfOfUser connection exchanges T1 for a new audience using the agent identity. The target connection is the APIM URL.', { code: 'OBO', token: 'T1', checks: [check('Grant b: agent identity to MCP')], payload: { scope: 'api://<mcp-app-id>/Mcp.Tools.ReadWrite', connection: 'AgentOnBehalfOfUser' } }),
+      step('t2', 'entra', 'agent', 'T2 issued; the user stays you', 'The audience is now MCP and the authorized client is the agent identity. The signed-in user oid is unchanged.', { code: 'T2', token: 'T2', issue: 'T2' }),
+      step('gateway', 'agent', 'apim', 'APIM authenticates and governs T2', 'The MCP API validates the user token and pins the caller to the configured agent identity. It then applies the per-user oid quota.', { code: 'CHECK', token: 'T2', checks: [check('Tenant, signature and lifetime'), check('aud = MCP server app'), check('scp includes Mcp.Tools.ReadWrite'), check('azp/appid = configured agent identity'), check('Per-user oid quota available')] }),
+      step('ingress', 'apim', 'mcp', 'Pass T2 unchanged into MCP', 'APIM forwards the original Authorization header. Container App ingress allows APIM outbound IP only; MCP independently validates the same T2.', { code: 'T2', token: 'T2', forwarded: true, checks: [check('Ingress source = APIM outbound IP'), check('MCP revalidates delegated T2')], payload: { Authorization: 'Bearer <synthetic T2>', tokenReplacement: false } }),
+      step('credential', 'mcp', 'mcp', 'Authenticate the MCP application', 'A managed-identity-backed federated credential authenticates the MCP app for OBO. It is not the identity used to read your storage data; no service has storage RBAC.', { code: 'FED', token: 'T2', checks: [check('Federated app credential configured; no client secret')] }),
+    ];
+    function downstream(kind) {
+      const arm = kind === 'arm', token = arm ? 'T3' : 'T4', destination = arm ? 'arm' : 'storage';
+      const resource = arm ? 'Resource Manager' : 'Blob storage';
+      steps.push(
+        step(`exchange-${token}`, 'mcp', 'entra', `MCP requests a ${resource} user token`, `MCP exchanges T2 on behalf of you, authenticated as the MCP app. Grant c must cover ${resource}.`, { code: 'OBO', token: 'T2', checks: [check(`Grant c: MCP to ${resource}`)], payload: { scope: `${tokens[token].audience}/.default`, assertion: '<synthetic T2>' } }),
+        step(token.toLowerCase(), 'entra', 'mcp', `${token} issued for ${resource}`, `The audience changes to ${resource}. The client is now the MCP app, while oid still identifies you.`, { code: token, token, issue: token })
+      );
+      if (!arm) steps.push(step('private-endpoint', 'mcp', 'pe', 'Resolve and reach the Blob private endpoint', 'Private DNS and the VNet route lead to Blob storage. The storage-only private-IP SSRF exception permits the destination; public access remains disabled.', { code: 'NET', token, checks: [check('Blob private DNS and private endpoint reachable'), check('Storage-only private-IP exception configured')] }));
+      steps.push(
+        step(`read-${kind}`, arm ? 'mcp' : 'pe', destination, `${resource} authorizes you`, arm ? 'ARM checks your management-plane RBAC to list account metadata. This does not grant Blob data access.' : 'Blob storage checks the user oid in T4. Storage Blob Data Reader or an equivalent data role permits listing containers; Owner or Contributor alone is not enough.', { code: 'CHECK', token, azureRead: true, checks: [check(arm ? 'User has storage account read permission (for example Reader)' : 'User has container read permission (for example Storage Blob Data Reader)')], payload: { method: 'GET', resource: arm ? 'Storage account metadata' : 'Blob container list', principal: user } }),
+        step(`result-${kind}`, destination, 'mcp', `${resource} returns permitted results`, 'Synthetic example only. Real results depend on the signed-in user and resource scope.', { code: '200', token, data: true, payload: arm ? { accounts: ['demostorage'] } : { containers: ['invoices', 'contracts'] } })
+      );
+    }
+    if (op.arm) downstream('arm');
+    if (op.blob) downstream('blob');
+    steps.push(
+      step('tool-result', 'mcp', 'apim', 'MCP streams the tool result', 'APIM relays the result without reading or buffering the streaming response body.', { code: 'DATA' }),
+      step('agent-result', 'apim', 'agent', 'Foundry receives the tool output', 'The agent builds an answer from the successful tool result. APIM did not exchange or widen your identity.', { code: 'DATA' }),
+      step('proxy-result', 'agent', 'proxy', 'Return the answer and tool activity', 'The local proxy exposes the result and tool-call evidence. Tool evidence is not independent proof of downstream token claims.', { code: 'DATA' }),
+      step('complete', 'proxy', 'browser', 'Read complete, as you', 'The example contains synthetic storage results only. A live deployment must also have successful tool activity and no consent or tool errors.', { code: 'DONE', terminal: true, outcome: 'success' })
+    );
+    function failAt(id, replacement) {
+      const index = steps.findIndex(item => item.id === id);
+      if (index < 0) throw new Error(`Missing enforcing step: ${id}`);
+      return [...steps.slice(0, index), { ...steps[index], ...replacement, terminal: true, blocked: true, outcome: 'blocked' }];
+    }
+    if (scenarioId === 'consent-b') return failAt('exchange-t2', { code: 'CONSENT', title: 'Agent cannot obtain T2', detail: 'Foundry surfaces oauth_consent_request because grant b is missing. MCP and Azure have not been called. An Entra consent-capable admin must grant the agent identity delegated Mcp.Tools.ReadWrite.', checks: [check('Grant b: agent identity to MCP', false)] });
+    if (scenarioId === 'consent-c') return failAt(`exchange-${op.arm ? 'T3' : 'T4'}`, { code: 'CONSENT', title: 'MCP cannot obtain the Azure user token', detail: 'The OBO exchange requires grant c for this resource. MCP can report IDW10502 / MsalUiRequiredException as a tool error. No downstream Azure read has occurred. Ask an Entra consent-capable admin to grant user_impersonation.', checks: [check(`Grant c: MCP to ${op.arm ? 'Resource Manager' : 'Blob storage'}`, false)] });
+    if (['wrongaud', 'wrongcaller', 'apponly', 'ratelimit'].includes(scenarioId)) {
+      const gateway = steps.find(item => item.id === 'gateway');
+      const checks = gateway.checks;
+      const failure = { wrongaud: 1, apponly: 2, wrongcaller: 3, ratelimit: 4 }[scenarioId];
+      checks[failure].pass = false;
+      return failAt('gateway', { code: scenarioId === 'ratelimit' ? '429' : '401', title: scenarioId === 'ratelimit' ? 'APIM rejects this user quota window' : 'APIM rejects the tool request', token: { wrongaud: 'wrong', apponly: 'app', wrongcaller: 'caller', ratelimit: 'T2' }[scenarioId], detail: `${scenario.description} The request stops at APIM; MCP and Azure are not called. ${scenarioId === 'ratelimit' ? 'Wait for the renewal window; a new token does not change the user quota.' : 'Use the delegated MCP token from the configured agent identity, not a token for another contract.'}`, checks: checks.slice(0, failure + 1) });
+    }
+    if (scenarioId === 'bypass') return [step('direct', 'browser', 'mcp', 'Container App ingress blocks the bypass', 'The direct request does not originate from the APIM outbound IP. Container Apps returns 403 before MCP code executes, regardless of any token. Keep APIM-only ingress; use the gateway URL.', { code: '403', checks: [check('Ingress source = APIM outbound IP', false)], terminal: true, blocked: true, outcome: 'blocked' })];
+    if (scenarioId === 'network') return failAt('private-endpoint', { code: 'NETWORK', title: 'No permitted route to Blob storage', detail: 'Public network access is disabled and there is no usable private endpoint. This can surface as AuthorizationFailure (403), DNS failure or a timeout depending on DNS and routing. Connect this account with setup step 5; do not enable public access.', checks: [check('Blob private DNS and private endpoint reachable', false)] });
+    if (scenarioId === 'rbac') {
+      const arm = op.arm;
+      return failAt(`read-${arm ? 'arm' : 'blob'}`, { code: '403', title: 'Azure denies the user read', detail: `Consent, token acquisition and the route are valid, but ${arm ? 'ARM' : 'Blob storage'} denies your oid. ${arm ? 'Grant a user role containing the account read action, for example Reader.' : 'Grant the user Storage Blob Data Reader at the appropriate scope and allow time for propagation.'} Do not give the agent or MCP managed identity storage roles to bypass user authorization.`, checks: [check(arm ? 'User has storage account read permission' : 'User has Blob container read permission', false)] });
+    }
+    return steps;
+  }
+  function summarize(steps) {
+    return { tokens: new Set(steps.filter(item => item.issue).map(item => item.issue)).size, reads: steps.filter(item => item.azureRead).length, checks: steps.flatMap(item => item.checks).filter(item => item.pass).length };
+  }
+  return { nodes, tokens, operations, scenarios, getSteps, summarize };
+})();
+</script>
+<script>
+'use strict';
+(() => {
+  const $ = id => document.getElementById(id);
+  const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let scenario = 'happy', operation = 'containers', steps = [], index = -1;
+  let playing = false, timer = null, frame = null, inspectedNode = null, selectedToken = null, identity = 'T1';
+  const current = () => steps[index];
+  const visited = () => steps.slice(0, index + 1);
+  function tokenClaims(key) {
+    const token = OBO.tokens[key];
+    return `<dl>${[['aud', token.audience], [token.scope ? 'scp' : 'roles', token.scope || token.role], ['azp / appid', token.caller], ['oid', token.oid], ['tid', '<demo-tenant-id>']].map(([claim, value]) => `<div class="claim-row"><dt>${escape(claim)}</dt><dd${claim === 'oid' ? ' class="user-claim"' : ''}>${escape(value)}</dd></div>`).join('')}</dl>`;
+  }
+  function checkList(checks) {
+    return checks.length ? `<ul class="checks">${checks.map(item => `<li${item.pass ? '' : ' class="fail"'}><strong>${item.pass ? 'PASS' : 'STOP'}</strong> / ${escape(item.label)}</li>`).join('')}</ul>` : '<p class="small">No policy check at this hop. Choose a validation step in the trace.</p>';
+  }
+  function renderInspector() {
+    const active = current();
+    const component = inspectedNode && OBO.nodes.find(item => item.id === inspectedNode);
+    $('panel-request').innerHTML = component
+      ? `<p class="eyebrow">Component / ${escape(component.icon)}</p><h3 class="inspector-title">${escape(component.name)}</h3><p class="small">${escape(component.detail)}</p><p class="note">Select Next or a trace step to return to the request.</p>`
+      : `<p class="eyebrow">${active ? `Step ${index + 1} / ${escape(active.code)}` : 'Ready / user delegation'}</p><h3 class="inspector-title">${escape(active?.title || 'Your access, not the service identity')}</h3><p class="small">${escape(active?.detail || 'Start a request to follow T1, T2 and the audience-specific Azure user token. Each token keeps the same user oid; APIM preserves T2.')}</p>${active?.payload ? `<div class="payload"><span class="small">Illustrative payload / not sent</span><pre>${escape(JSON.stringify(active.payload, null, 2))}</pre></div>` : ''}`;
+    const seen = [...new Set(visited().flatMap(item => [item.issue, item.token]).filter(Boolean))];
+    if (!seen.includes(selectedToken)) selectedToken = active?.token || seen.at(-1) || null;
+    $('panel-tokens').innerHTML = '<p class="small">Synthetic claims only. No token is decoded or sent.</p>' + (selectedToken
+      ? `<div class="token-switch" role="group" aria-label="Tokens encountered">${seen.map(key => `<button type="button" data-token="${key}" aria-pressed="${key === selectedToken}">${key}</button>`).join('')}</div><p class="eyebrow">${escape(selectedToken)} / ${visited().some(item => item.issue === selectedToken) ? 'Issued in this trace' : 'Injected fault, not issued by this trace'}</p><h3 class="inspector-title">${escape(OBO.tokens[selectedToken].name)}</h3>${tokenClaims(selectedToken)}<p class="note">${escape(OBO.tokens[selectedToken].note)}</p>`
+      : '<p class="note">No token has been issued in this trace. The explorer below describes all four valid contracts independently.</p>');
+    $('panel-checks').innerHTML = `<p class="eyebrow">Enforcing boundary</p><h3 class="inspector-title">${escape(active ? OBO.nodes.find(item => item.id === active.to).name : 'No request yet')}</h3>${checkList(active?.checks || [])}<p class="note">These are modeled decisions, not live validation. Consent, network admission and Azure RBAC are independent gates.</p>`;
+  }
+  function setTab(key, focus = false) {
+    for (const name of ['request', 'tokens', 'checks']) {
+      const selected = name === key, button = $(`tab-${name}`);
+      button.setAttribute('aria-selected', String(selected));
+      button.tabIndex = selected ? 0 : -1;
+      $(`panel-${name}`).hidden = !selected;
+      if (selected && focus) button.focus();
+    }
+  }
+  function renderIdentity() {
+    const token = OBO.tokens[identity];
+    document.querySelectorAll('[data-identity]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.identity === identity)));
+    $('identity-detail').innerHTML = `<p class="eyebrow">${identity} / delegated user token</p><h3 class="inspector-title">${escape(token.name)}</h3><div class="identity-columns"><div><p class="small">${escape(token.how)}</p><p class="note">${escape(token.note)}</p><p class="note">User identity invariant: oid = demo-user-oid (you). The service identity authenticates the application; it does not become the data principal.</p></div>${tokenClaims(identity)}</div>`;
+  }
+  function clearMotion() {
+    cancelAnimationFrame(frame);
+    frame = null;
+  }
+  function route(active) {
+    const a = OBO.nodes.find(item => item.id === active.from), b = OBO.nodes.find(item => item.id === active.to);
+    if (a.id === b.id) return `M${a.x} ${a.y} C${a.x + 100} ${a.y - 85} ${a.x + 100} ${a.y + 85} ${a.x} ${a.y}`;
+    if (a.id === 'entra' || b.id === 'entra') return `M${a.x} ${a.y} Q${a.x} ${b.y} ${b.x} ${b.y}`;
+    return `M${a.x} ${a.y} L${b.x} ${b.y}`;
+  }
+  function drawHop(animate = false) {
+    clearMotion();
+    const active = current(), path = $('active-path'), packet = $('packet');
+    path.toggleAttribute('hidden', !active);
+    packet.toggleAttribute('hidden', !active);
+    if (!active) return;
+    path.setAttribute('d', route(active));
+    path.classList.toggle('blocked', Boolean(active.blocked));
+    packet.classList.toggle('blocked', Boolean(active.blocked));
+    const length = path.getTotalLength(), duration = 800 / Number($('speed').value);
+    function position(progress) {
+      const point = path.getPointAtLength(length * progress);
+      packet.setAttribute('cx', point.x);
+      packet.setAttribute('cy', point.y);
+    }
+    position(animate && !reducedMotion.matches ? 0 : 1);
+    if (!animate || reducedMotion.matches) return;
+    let start;
+    function tick(now) {
+      start ??= now;
+      const progress = Math.min(1, (now - start) / duration);
+      position(progress);
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    }
+    frame = requestAnimationFrame(tick);
+  }
+  function render(animate = false) {
+    const active = current(), done = visited(), metrics = OBO.summarize(done);
+    const completed = index === steps.length - 1;
+    $('prev').disabled = index < 0;
+    $('next').disabled = completed;
+    $('reset').disabled = index < 0 && !playing;
+    $('play').textContent = playing ? 'Pause' : completed ? 'Replay' : '\u25b6 Play';
+    $('play').setAttribute('aria-pressed', String(playing));
+    $('step-count').textContent = `${index + 1} / ${steps.length}`;
+    $('progress').setAttribute('aria-valuemax', String(steps.length));
+    $('progress').setAttribute('aria-valuenow', String(index + 1));
+    $('progress-fill').style.width = `${100 * (index + 1) / steps.length}%`;
+    $('live-code').textContent = active?.code || 'READY';
+    $('live-title').textContent = active?.title || 'A user request, not a service account';
+    $('live-description').textContent = active?.detail || 'Choose a scenario, then press Play or Next.';
+    $('live-strip').dataset.kind = active?.outcome || 'running';
+    for (const [key, value] of Object.entries(metrics)) $(`metric-${key}`).textContent = value;
+    document.querySelectorAll('[data-node]').forEach(button => {
+      const id = button.dataset.node;
+      button.classList.toggle('visited', done.some(item => item.from === id || item.to === id));
+      button.classList.toggle('active', Boolean(active && (active.from === id || active.to === id)));
+      button.classList.toggle('blocked', Boolean(active?.blocked && active.to === id));
+    });
+    document.querySelectorAll('[data-step]').forEach(button => {
+      const at = Number(button.dataset.step);
+      if (at === index) button.setAttribute('aria-current', 'step');
+      else button.removeAttribute('aria-current');
+      button.classList.toggle('done', at <= index);
+      button.classList.toggle('failed', at <= index && Boolean(steps[at].blocked));
+    });
+    renderInspector();
+    drawHop(animate);
+  }
+  function stop() {
+    playing = false;
+    clearTimeout(timer);
+    timer = null;
+    clearMotion();
+  }
+  function jump(at) {
+    stop();
+    index = Math.max(-1, Math.min(steps.length - 1, at));
+    inspectedNode = null;
+    selectedToken = current()?.token || null;
+    render(true);
+  }
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!playing) return;
+      index++;
+      inspectedNode = null;
+      selectedToken = current()?.token || null;
+      if (index === steps.length - 1) stop();
+      render(true);
+      if (playing) schedule();
+    }, 1700 / Number($('speed').value));
+  }
+  function togglePlay() {
+    if (playing) { stop(); render(); return; }
+    if (index === steps.length - 1) index = -1;
+    playing = true;
+    index++;
+    inspectedNode = null;
+    selectedToken = current()?.token || null;
+    if (index === steps.length - 1) stop();
+    render(true);
+    if (playing) schedule();
+  }
+  function selectScenario(id) {
+    stop();
+    scenario = id;
+    index = -1;
+    inspectedNode = selectedToken = null;
+    steps = OBO.getSteps(scenario, operation);
+    const definition = OBO.scenarios.find(item => item.id === id);
+    $('scenario-heading').textContent = `${OBO.operations[operation].name} / ${definition.name}`;
+    $('scenario-description').textContent = definition.description;
+    document.querySelectorAll('[data-scenario]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.scenario === scenario));
+      const item = OBO.scenarios.find(value => value.id === button.dataset.scenario);
+      button.disabled = Boolean(item.blobOnly && !OBO.operations[operation].blob);
+      button.title = button.disabled ? 'This scenario requires List containers or Inspect account' : item.description;
+    });
+    $('trace').innerHTML = steps.map((item, at) => `<button type="button" class="trace-step" data-step="${at}"><span class="index">${String(at + 1).padStart(2, '0')}</span><span>${escape(item.title)}</span></button>`).join('');
+    render();
+  }
+  for (const node of OBO.nodes) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'node';
+    button.dataset.node = node.id;
+    button.style.left = `${node.x / 12.8}%`;
+    button.style.top = `${node.y / 4.4}%`;
+    button.setAttribute('aria-label', `Inspect ${node.name}`);
+    button.innerHTML = `<span class="icon" aria-hidden="true">${escape(node.icon)}</span><strong>${escape(node.name)}</strong><small>${escape(node.sub)}</small>`;
+    $('diagram').append(button);
+  }
+  $('scenarios').innerHTML = OBO.scenarios.map(item => `<button type="button" data-scenario="${item.id}" aria-pressed="false">${escape(item.name)}</button>`).join('');
+  $('scenarios').addEventListener('click', event => { const button = event.target.closest('[data-scenario]'); if (button && !button.disabled) selectScenario(button.dataset.scenario); });
+  $('operation').addEventListener('change', () => {
+    operation = $('operation').value;
+    const unavailable = OBO.scenarios.find(item => item.id === scenario).blobOnly && !OBO.operations[operation].blob;
+    selectScenario(unavailable ? 'happy' : scenario);
+  });
+  $('trace').addEventListener('click', event => { const button = event.target.closest('[data-step]'); if (button) jump(Number(button.dataset.step)); });
+  $('diagram').addEventListener('click', event => { const button = event.target.closest('[data-node]'); if (button) { stop(); inspectedNode = button.dataset.node; render(); setTab('request'); } });
+  $('panel-tokens').addEventListener('click', event => { const button = event.target.closest('[data-token]'); if (button) { selectedToken = button.dataset.token; renderInspector(); $('panel-tokens').querySelector(`[data-token="${selectedToken}"]`).focus(); } });
+  document.querySelector('.identity-list').addEventListener('click', event => { const button = event.target.closest('[data-identity]'); if (button) { identity = button.dataset.identity; renderIdentity(); } });
+  document.querySelectorAll('[role="tab"]').forEach(button => {
+    button.addEventListener('click', () => setTab(button.id.slice(4)));
+    button.addEventListener('keydown', event => {
+      const keys = ['request', 'tokens', 'checks'], at = keys.indexOf(button.id.slice(4));
+      const target = { ArrowRight: (at + 1) % 3, ArrowLeft: (at + 2) % 3, Home: 0, End: 2 }[event.key];
+      if (target !== undefined) { event.preventDefault(); setTab(keys[target], true); }
+    });
+  });
+  $('reset').addEventListener('click', () => jump(-1));
+  $('prev').addEventListener('click', () => jump(index - 1));
+  $('next').addEventListener('click', () => jump(index + 1));
+  $('play').addEventListener('click', togglePlay);
+  $('speed').addEventListener('change', () => { drawHop(false); if (playing) schedule(); });
+  function themeLabel() {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    $('theme').textContent = dark ? 'Light mode' : 'Dark mode';
+    $('theme').setAttribute('aria-label', `Switch to ${dark ? 'light' : 'dark'} theme`);
+  }
+  $('theme').addEventListener('click', () => { document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; themeLabel(); });
+  document.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.target.closest('button, a, input, select, textarea, summary, [role="tab"], [contenteditable="true"]')) return;
+    const action = { ' ': togglePlay, ArrowRight: () => jump(index + 1), ArrowLeft: () => jump(index - 1), r: () => jump(-1), R: () => jump(-1) }[event.key];
+    if (action) { event.preventDefault(); action(); }
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && playing) { stop(); render(); } });
+  reducedMotion.addEventListener('change', () => drawHop(false));
+  themeLabel();
+  renderIdentity();
+  selectScenario('happy');
+})();
+</script>
+</body>
+</html>

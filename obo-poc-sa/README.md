@@ -196,8 +196,34 @@ npm run build                                             # builds web/dist (ser
 | [client.py](client.py) | Command-line client |
 | [apim/mcp-policy.xml](apim/mcp-policy.xml) | APIM policy for the MCP server (token validation, agent-identity pin, rate limit); placeholders filled by `Publish-ApimMcpServer` in [config.ps1](config.ps1) |
 | [simulation/index.html](simulation/index.html) | Self-contained animated walkthrough of the token flow (open in a browser; no real tokens). Two modes: **user delegation (OBO)** — what's deployed, happy path + 4 failure scenarios — and **agent identity (app-only)** for comparison, where the user's token stops at the agent and Azure sees service identities |
+| [simulation/playground.html](simulation/playground.html) | Additional offline, Gateway Labs-style request playground. Select a storage operation and scenario, play or step through the architecture, inspect synthetic T1–T4 claims, and explore consent, APIM, private-endpoint and RBAC failures. The original simulation above is unchanged |
 | [mcp-server/](mcp-server/README.md) | Copy of Microsoft's `azmcp-obo-template` (azd + Bicep) with documented changes |
 | [cleanup.ps1](cleanup.ps1) | Removes everything |
+
+---
+
+### Offline request playground
+
+Open [simulation/playground.html](simulation/playground.html) directly in a browser; no build, server,
+credentials or Azure connection is required. Choose **List containers**, **List accounts**, or
+**Inspect account**, then use Play, Next, the arrow keys, or the clickable trace. Space plays/pauses;
+R resets when focus is outside a control. Components and token cards are independently inspectable.
+Light/dark themes and reduced-motion preferences are supported.
+
+All identities, records, claims and counters are synthetic. Failures are shown at the boundary that
+enforces them; a downstream HTTP status is not necessarily the outer MCP response status. The
+private-endpoint scenario only applies to operations that use Blob storage. This page does not
+decode tokens, validate JWTs, authenticate users, or verify a deployment.
+
+Run the playground's focused model tests with `node --test simulation\tests\playground.test.mjs`;
+`npm test` includes them alongside the existing browser-logic tests.
+
+### 🙏 Built On + Thanks
+
+- **Pattern inspiration:** [Azure AI Gateway Labs / How Azure AI Gateway works](https://azure.github.io/aigateway/labs/00-how-ai-gateway-works/)
+  inspired the scenario-driven request walkthrough. The local [AFG playground](../afg-customer-mcp/simulation/index.html)
+  provides the companion interaction reference. The new playground has original code and OBO-specific
+  content, not copied lab source or a deployment of the reference gateway product. See [NOTICE.md](NOTICE.md).
 
 ---
 
