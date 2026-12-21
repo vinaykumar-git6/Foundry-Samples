@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "title": "One order. Several independent journeys.",
+  "description": "A vendor-neutral example combining synchronous ingress, durable state and parallel event consumers. Follow a successful order, stop at a rejected request, or recover from a modeled notification failure.",
+  "sources": [
+    { "id": "example", "label": "Authored example", "location": "examples/order-platform.json (synthetic reference, not a deployed project)" }
+  ],
+  "assumptions": [
+    "This entire topology is an illustrative teaching example, not an architecture discovered in the user's project.",
+    "An accepted order is persisted before its event is published; atomicity between these operations is not modeled.",
+    "The broker fans out to independent subscribers. The retry scenario assumes a bounded subscriber retry."
+  ],
+  "limitations": [
+    "Durations are animation timings, not measured latency. No capacity, cost, delivery guarantee or availability is implied.",
+    "TLS, token issuance, real authorization, broker acknowledgments, outbox atomicity and real network errors are not implemented.",
+    "HTTP 202 means accepted, not that every subscriber has completed. Exactly-once processing is not asserted."
+  ],
+  "groups": [
+    { "id": "experience", "label": "Experience and ingress / logical grouping" },
+    { "id": "application", "label": "Application and messaging / logical grouping" },
+    { "id": "consumers", "label": "Independent event consumers / logical grouping" },
+    { "id": "persistence", "label": "Durable state / logical grouping" }
+  ],
+  "nodes": [
+    { "id": "client", "label": "Browser client", "kind": "user", "group": "experience", "column": 0, "detail": "Submits one synthetic order and receives acceptance or validation failure.", "basis": "illustrative", "evidence": ["example"], "notes": "Synthetic client; no real user or account." },
+    { "id": "gateway", "label": "API gateway", "kind": "gateway", "group": "experience", "column": 1, "detail": "Represents ingress validation. Rejects invalid requests before the order service.", "basis": "illustrative", "evidence": ["example"], "notes": "Validation is narrated, not executed against a real policy engine." },
+    { "id": "orders", "label": "Order service", "kind": "service", "group": "application", "column": 1, "detail": "Coordinates persistence and event publication, then acknowledges the caller.", "basis": "illustrative", "evidence": ["example"], "notes": "No particular language, framework or cloud service is required." },
+    { "id": "broker", "label": "Event broker", "kind": "queue", "group": "application", "column": 2, "detail": "Delivers the synthetic OrderAccepted event to two independent subscribers.", "basis": "illustrative", "evidence": ["example"], "notes": "Topic/subscription mechanics and acknowledgments are compressed." },
+    { "id": "inventory", "label": "Inventory worker", "kind": "compute", "group": "consumers", "column": 2, "detail": "Illustrates reservation work triggered by an accepted order.", "basis": "illustrative", "evidence": ["example"], "notes": "Reservation state and compensation are outside this model." },
+    { "id": "notification", "label": "Notification worker", "kind": "external", "group": "consumers", "column": 3, "detail": "Illustrates notification processing, including one recoverable failure.", "basis": "illustrative", "evidence": ["example"], "notes": "No actual email or message is composed or sent." },
+    { "id": "database", "label": "Order database", "kind": "store", "group": "persistence", "column": 1, "detail": "Represents durable storage of a synthetic order.", "basis": "illustrative", "evidence": ["example"], "notes": "Transaction isolation, replication and actual persistence are not simulated." }
+  ],
+  "edges": [
+    { "id": "submit", "from": "client", "to": "gateway", "label": "POST order", "kind": "request", "detail": "Synthetic API request to submit an order.", "basis": "illustrative", "evidence": ["example"], "notes": "HTTP-shaped teaching contract, not a live endpoint." },
+    { "id": "forward", "from": "gateway", "to": "orders", "label": "Validated request", "kind": "request", "detail": "The accepted request crosses ingress to the application.", "basis": "illustrative", "evidence": ["example"], "notes": "No real authentication or authorization occurs." },
+    { "id": "persist", "from": "orders", "to": "database", "label": "Write order", "kind": "data", "detail": "An illustrative durable write.", "basis": "illustrative", "evidence": ["example"], "notes": "The animation narrates a write; it does not open a database." },
+    { "id": "publish", "from": "orders", "to": "broker", "label": "OrderAccepted", "kind": "event", "detail": "Publish an accepted-order event.", "basis": "illustrative", "evidence": ["example"], "notes": "The publish/write dual-write gap is intentionally disclosed." },
+    { "id": "reserve", "from": "broker", "to": "inventory", "label": "Reserve stock", "kind": "event", "detail": "Deliver to the inventory subscription.", "basis": "illustrative", "evidence": ["example"], "notes": "Delivery guarantees and deduplication are not modeled." },
+    { "id": "notify", "from": "broker", "to": "notification", "label": "Notify", "kind": "event", "detail": "Deliver to the notification subscription.", "basis": "illustrative", "evidence": ["example"], "notes": "Retries reuse this same connection, not a fabricated service." },
+    { "id": "ack", "from": "orders", "to": "gateway", "label": "202 accepted", "kind": "request", "detail": "Acknowledge acceptance independently of subscriber completion.", "basis": "illustrative", "evidence": ["example"], "notes": "Illustrative response status for this example only." },
+    { "id": "response", "from": "gateway", "to": "client", "label": "202 response", "kind": "request", "detail": "Return acceptance to the browser.", "basis": "illustrative", "evidence": ["example"], "notes": "Does not promise subscriber completion." },
+    { "id": "reject", "from": "gateway", "to": "client", "label": "400 rejected", "kind": "control", "detail": "Return a modeled validation error without forwarding.", "basis": "illustrative", "evidence": ["example"], "notes": "Boundary-level example, not a universal error mapping." }
+  ],
+  "scenarios": [
+    {
+      "id": "accepted",
+      "label": "Accepted + fan-out",
+      "description": "A request is persisted, published and acknowledged; independent consumers then process the event concurrently.",
+      "expectation": "The browser receives acceptance; both modeled subscribers finish.",
+      "basis": "illustrative",
+      "evidence": ["example"],
+      "notes": "A deliberately simplified combined request/event journey.",
+      "steps": [
+        { "title": "Submit order", "detail": "The browser submits one synthetic order.", "edges": ["submit"], "status": "running", "durationMs": 900, "payload": { "orderId": "demo-order-001", "items": [{ "sku": "demo-item", "quantity": 1 }] } },
+        { "title": "Validate at ingress", "detail": "Required fields pass the modeled ingress contract.", "focus": ["gateway"], "status": "running", "durationMs": 700, "checks": [{ "label": "Required fields present (modeled)", "pass": true }] },
+        { "title": "Forward to order service", "detail": "Ingress forwards the accepted request.", "edges": ["forward"], "status": "running", "durationMs": 800 },
+        { "title": "Persist the accepted order", "detail": "The modeled order becomes durable before publication.", "edges": ["persist"], "status": "running", "durationMs": 1000, "checks": [{ "label": "Write accepted (modeled)", "pass": true }] },
+        { "title": "Publish the event", "detail": "OrderAccepted becomes available to independent subscribers.", "edges": ["publish"], "status": "running", "durationMs": 900, "payload": { "event": "OrderAccepted", "orderId": "demo-order-001", "correlationId": "demo-trace-001" } },
+        { "title": "Acknowledge acceptance", "detail": "HTTP 202 does not wait for subscriber completion.", "edges": ["ack"], "status": "running", "durationMs": 700 },
+        { "title": "Return to browser", "detail": "The browser sees acceptance, not proof of fulfillment.", "edges": ["response"], "status": "running", "durationMs": 700 },
+        { "title": "Process subscribers concurrently", "detail": "Both event connections are active in the same frame.", "edges": ["reserve", "notify"], "status": "running", "durationMs": 1400 },
+        { "title": "Modeled journey completed", "detail": "The two independent workers complete this teaching scenario.", "focus": ["inventory", "notification"], "status": "success", "durationMs": 800, "checks": [{ "label": "Both modeled consumers completed", "pass": true }] }
+      ]
+    },
+    {
+      "id": "rejected",
+      "label": "Rejected at ingress",
+      "description": "A missing required field stops the request before application or storage activity.",
+      "expectation": "STOP at ingress. No order write, event or subscriber work occurs.",
+      "basis": "illustrative",
+      "evidence": ["example"],
+      "notes": "An injected malformed request, not a security test against a real gateway.",
+      "steps": [
+        { "title": "Submit incomplete order", "detail": "The synthetic request omits its items.", "edges": ["submit"], "status": "running", "durationMs": 1000, "payload": { "orderId": "demo-order-002" } },
+        { "title": "Validation rejects the request", "detail": "Ingress rejects the contract. The following return only reports the failure; it performs no application work.", "focus": ["gateway"], "status": "warning", "durationMs": 900, "checks": [{ "label": "Required items present", "pass": false }] },
+        { "title": "STOP / no downstream activity", "detail": "The modeled gateway returns 400. The order service, database and consumers are never visited.", "edges": ["reject"], "status": "blocked", "durationMs": 1000, "checks": [{ "label": "Request eligible for forwarding", "pass": false }], "payload": { "status": 400, "error": "demo_missing_items" } }
+      ]
+    },
+    {
+      "id": "retry",
+      "label": "Subscriber retry",
+      "description": "Starting from an already accepted event, one subscriber succeeds while the other recovers on attempt two.",
+      "expectation": "One bounded notification retry succeeds; the order is not resubmitted.",
+      "basis": "illustrative",
+      "evidence": ["example"],
+      "notes": "Retry policy is an explicit assumption. This scenario starts after publication, not at browser ingress.",
+      "steps": [
+        { "title": "Existing accepted event", "detail": "Precondition: demo-order-003 has already been accepted and its event published.", "focus": ["broker"], "status": "running", "durationMs": 800, "payload": { "event": "OrderAccepted", "orderId": "demo-order-003" } },
+        { "title": "Attempt 1 / concurrent delivery", "detail": "Both subscriptions receive the same correlated synthetic event.", "edges": ["reserve", "notify"], "status": "running", "durationMs": 1400 },
+        { "title": "Notification temporarily fails", "detail": "Inventory completes; notification is retryable under the assumed bounded policy.", "focus": ["notification"], "status": "warning", "durationMs": 1000, "checks": [{ "label": "Notification attempt 1 accepted", "pass": false }], "payload": { "attempt": 1, "error": "demo_temporary_failure", "maxAttempts": 2 } },
+        { "title": "Modeled retry wait", "detail": "The broker retains this subscriber's work. The wait is illustrative, not a measured backoff.", "focus": ["broker"], "status": "warning", "durationMs": 1400 },
+        { "title": "Attempt 2 / notification only", "detail": "Retry the same notification connection; inventory is not repeated.", "edges": ["notify"], "status": "running", "durationMs": 1200, "payload": { "orderId": "demo-order-003", "attempt": 2 } },
+        { "title": "Recovered within the bound", "detail": "The modeled second attempt succeeds. There is no third attempt.", "focus": ["notification"], "status": "success", "durationMs": 800, "checks": [{ "label": "Notification attempt 2 accepted (modeled)", "pass": true }] }
+      ]
+    }
+  ]
+}

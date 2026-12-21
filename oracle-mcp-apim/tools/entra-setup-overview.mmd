@@ -1,0 +1,22 @@
+---
+config:
+  flowchart:
+    useMaxWidth: false
+    htmlLabels: true
+    nodeSpacing: 40
+    rankSpacing: 70
+---
+%% Source of ../entra-setup-overview.png (ENTRA-SETUP.md section 1). From oracle-mcp-apim:
+%% mmdc -i tools/entra-setup-overview.mmd -o entra-setup-overview.png -b white -s 2
+flowchart TB
+    cs["<b>Copilot Studio agent</b><br/>Oracle MCP tool (custom connector)<br/>user signs in through the <b>Connector app</b>"]
+    apim["<b>Citadel AI Gateway (API Management)</b><br/>2 · checks tenant, audience, scope, role and connector<br/>credential: <b>APIM managed identity</b>, no secret"]
+    entra["<b>Microsoft Entra ID</b><br/><b>Gateway app</b>, <b>Connector app</b><br/>existing <b>Oracle SSO app</b>"]
+    iam["<b>Oracle IAM</b> identity domain<br/><b>Oracle APIM client</b>"]
+    mcp["<b>Oracle MCP server</b><br/>Oracle roles decide access"]
+
+    cs -->|"1 · sign in: token for the Gateway app"| entra
+    cs -->|"1 · MCP call with the Entra token"| apim
+    apim -->|"3 · on-behalf-of: SAML assertion<br/>for the Oracle SSO app"| entra
+    apim -->|"4 · SAML 2.0 bearer grant:<br/>Oracle token, same user"| iam
+    apim -->|"4 · MCP call with<br/>the Oracle token"| mcp

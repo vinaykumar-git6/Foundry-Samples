@@ -1,0 +1,236 @@
+<!--
+    Oracle MCP server through the Citadel AI Gateway: Microsoft Entra ID SSO at the gateway, an Oracle
+    token for the same user behind it. Option A in ../README.md (section 5). Not deployed: prove the
+    token exchange with the spike in README section 5.3 first.
+
+    Apply as the policy of the API Management MCP server (Citadel publish contract: the asset's policyXml).
+    The file is well-formed XML (expressions are XML-escaped), so paste or deploy it unchanged.
+
+    Inbound, for every MCP request (POST, GET stream, DELETE session):
+      1. Accept only Entra user tokens for the gateway app, requested by the Copilot Studio connector app,
+         with scope Oracle.Mcp.Invoke and app role Oracle.Mcp.User.
+      2. Reuse the Oracle token cached for this user's current Entra token, or mint one:
+           a. APIM's user-assigned managed identity proves the gateway app's identity (federated credential,
+              no client secret);
+           b. Entra on-behalf-of returns a SAML 2.0 assertion for the user, for the existing Oracle SSO
+              enterprise app;
+           c. Oracle IAM redeems it (SAML 2.0 bearer grant) for an Oracle token for the same user.
+      3. Replace the Authorization header with the Oracle token. The Entra token is never forwarded to Oracle.
+
+    Named values (README section 5.4): entra-tenant-id, oracle-gateway-app-id, oracle-connector-app-id,
+    apim-uami-client-id, oracle-sso-entity-id, oracle-token-url, oracle-client-id, oracle-client-secret
+    (Key Vault), oracle-mcp-scopes, oracle-assertion-encoding.
+    Citadel fragments: mcp-usage, raise-alert-events. Outside Citadel, delete the two include-fragment lines.
+
+    MCP streaming: never read context.Response.Body in this policy (buffering breaks Streamable HTTP).
+    Tokens, assertions and secrets are never written to traces.
+-->
+<policies>
+	<inbound>
+		<base />
+		<choose>
+			<!-- RFC 9728 protected-resource metadata for this gateway endpoint: points MCP clients to Entra, not Oracle IAM. -->
+			<when condition="@(context.Request.Method == &quot;GET&quot; &amp;&amp; context.Request.OriginalUrl.Path.EndsWith(&quot;/.well-known/oauth-protected-resource&quot;))">
+				<return-response>
+					<set-status code="200" reason="OK" />
+					<set-header name="Content-Type" exists-action="override">
+						<value>application/json</value>
+					</set-header>
+					<set-body>@(new JObject(
+                        new JProperty("resource", "https://" + context.Request.OriginalUrl.Host + "/" + context.Api.Path),
+                        new JProperty("authorization_servers", new JArray("https://login.microsoftonline.com/{{entra-tenant-id}}/v2.0")),
+                        new JProperty("scopes_supported", new JArray("api://{{oracle-gateway-app-id}}/Oracle.Mcp.Invoke")),
+                        new JProperty("bearer_methods_supported", new JArray("header"))).ToString())</set-body>
+				</return-response>
+			</when>
+		</choose>
+		<!-- 1. Entra user token for the gateway app, validated before anything else happens. -->
+		<validate-azure-ad-token tenant-id="{{entra-tenant-id}}" header-name="Authorization" failed-validation-httpcode="401" failed-validation-error-message="Unauthorized. A Microsoft Entra ID user token for the Oracle MCP gateway is required." output-token-variable-name="entraToken">
+			<client-application-ids>
+				<application-id>{{oracle-connector-app-id}}</application-id>
+			</client-application-ids>
+			<audiences>
+				<audience>{{oracle-gateway-app-id}}</audience>
+				<audience>api://{{oracle-gateway-app-id}}</audience>
+			</audiences>
+			<required-claims>
+				<claim name="scp" match="any" separator=" ">
+					<value>Oracle.Mcp.Invoke</value>
+				</claim>
+				<!-- Delete this claim if you don't use the app role; Assignment required on the gateway app still limits who gets a token. -->
+				<claim name="roles" match="any">
+					<value>Oracle.Mcp.User</value>
+				</claim>
+			</required-claims>
+		</validate-azure-ad-token>
+		<rate-limit-by-key calls="60" renewal-period="60" counter-key="@(((Jwt)context.Variables[&quot;entraToken&quot;]).Claims.GetValueOrDefault(&quot;oid&quot;, &quot;unknown&quot;))" />
+		<!-- Citadel FinOps usage metric (inbound only, as in the hub's baseline MCP policy). -->
+		<set-variable name="publishedBackendId" value="@(context.Api?.Name?.ToString() ?? &quot;NA&quot;)" />
+		<include-fragment fragment-id="mcp-usage" />
+		<!-- 2. One Oracle token per user, MCP server and incoming Entra token (iat + uti), kept in the built-in (internal) cache only.
+		     Binding to the incoming token means an Oracle token minted under one sign-in is never reused by another session. -->
+		<set-variable name="oracleCacheKey" value="@{
+            var jwt = (Jwt)context.Variables[&quot;entraToken&quot;];
+            return string.Join(&quot;:&quot;, new string[] { &quot;oracle-mcp&quot;, context.Api.Name, jwt.Claims.GetValueOrDefault(&quot;tid&quot;, &quot;&quot;), jwt.Claims.GetValueOrDefault(&quot;oid&quot;, &quot;&quot;), jwt.Claims.GetValueOrDefault(&quot;iat&quot;, &quot;&quot;), jwt.Claims.GetValueOrDefault(&quot;uti&quot;, &quot;&quot;) });
+        }" />
+		<cache-lookup-value key="@((string)context.Variables[&quot;oracleCacheKey&quot;])" variable-name="oracleToken" caching-type="internal" />
+		<choose>
+			<when condition="@(!context.Variables.ContainsKey(&quot;oracleToken&quot;))">
+				<!-- 2a. Credential of the gateway app: a managed identity token (federated credential, no secret). -->
+				<authentication-managed-identity resource="api://AzureADTokenExchange" client-id="{{apim-uami-client-id}}" output-token-variable-name="gatewayAppAssertion" ignore-error="false" />
+				<!-- 2b. Entra on-behalf-of: the user's Entra token in, a SAML 2.0 assertion for the Oracle SSO app out. -->
+				<send-request mode="new" response-variable-name="oboResponse" timeout="20" ignore-error="false">
+					<set-url>https://login.microsoftonline.com/{{entra-tenant-id}}/oauth2/v2.0/token</set-url>
+					<set-method>POST</set-method>
+					<set-header name="Content-Type" exists-action="override">
+						<value>application/x-www-form-urlencoded</value>
+					</set-header>
+					<set-body>@{
+                        var header = context.Request.Headers.GetValueOrDefault("Authorization", "");
+                        var fields = new string[] {
+                            "grant_type=" + Uri.EscapeDataString("urn:ietf:params:oauth:grant-type:jwt-bearer"),
+                            "client_id=" + Uri.EscapeDataString("{{oracle-gateway-app-id}}"),
+                            "client_assertion_type=" + Uri.EscapeDataString("urn:ietf:params:oauth:client-assertion-type:jwt-bearer"),
+                            "client_assertion=" + Uri.EscapeDataString((string)context.Variables["gatewayAppAssertion"]),
+                            "assertion=" + Uri.EscapeDataString(header.Substring(header.IndexOf(' ') + 1)),
+                            "scope=" + Uri.EscapeDataString("{{oracle-sso-entity-id}}/.default"),
+                            "requested_token_use=on_behalf_of",
+                            "requested_token_type=" + Uri.EscapeDataString("urn:ietf:params:oauth:token-type:saml2")
+                        };
+                        return string.Join(((char)38).ToString(), fields);
+                    }</set-body>
+				</send-request>
+				<set-variable name="oboBody" value="@(((IResponse)context.Variables[&quot;oboResponse&quot;]).Body.As&lt;string&gt;())" />
+				<choose>
+					<when condition="@(((IResponse)context.Variables[&quot;oboResponse&quot;]).StatusCode != 200)">
+						<trace source="oracle-mcp-token-exchange" severity="error">
+							<message>@{
+                                var body = (string)context.Variables["oboBody"];
+                                return "Entra on-behalf-of (SAML) failed: HTTP " + ((IResponse)context.Variables["oboResponse"]).StatusCode + " " + body.Substring(0, Math.Min(400, body.Length));
+                            }</message>
+						</trace>
+						<choose>
+							<!-- Conditional Access on the Oracle SSO app needs more than this Entra token carries (for example MFA).
+							     Relay Entra's claims challenge as 401 instead of a generic 502. Primary fix: README section 5.1 B. -->
+							<when condition="@(((string)context.Variables[&quot;oboBody&quot;]).Contains(&quot;interaction_required&quot;))">
+								<return-response>
+									<set-status code="401" reason="Unauthorized" />
+									<set-header name="WWW-Authenticate" exists-action="override">
+										<value>@{
+                                            var q = ((char)34).ToString();
+                                            var claims = (string)JObject.Parse((string)context.Variables["oboBody"])["claims"] ?? "";
+                                            return "Bearer realm=" + q + q + ", authorization_uri=" + q + "https://login.microsoftonline.com/{{entra-tenant-id}}/oauth2/v2.0/authorize" + q
+                                                + ", error=" + q + "insufficient_claims" + q + ", claims=" + q + Convert.ToBase64String(Encoding.UTF8.GetBytes(claims)) + q;
+                                        }</value>
+									</set-header>
+									<set-header name="Content-Type" exists-action="override">
+										<value>application/json</value>
+									</set-header>
+									<set-body>@(new JObject(new JProperty("error", "interaction_required"), new JProperty("stage", "entra_on_behalf_of"), new JProperty("requestId", context.RequestId.ToString())).ToString())</set-body>
+								</return-response>
+							</when>
+						</choose>
+						<return-response>
+							<set-status code="502" reason="Bad Gateway" />
+							<set-header name="Content-Type" exists-action="override">
+								<value>application/json</value>
+							</set-header>
+							<set-body>@(new JObject(new JProperty("error", "oracle_token_exchange_failed"), new JProperty("stage", "entra_on_behalf_of"), new JProperty("requestId", context.RequestId.ToString())).ToString())</set-body>
+						</return-response>
+					</when>
+				</choose>
+				<!-- 2c. Oracle IAM SAML 2.0 bearer grant, authenticated as the Oracle confidential app (secret from Key Vault). -->
+				<set-variable name="oracleClientId" value="{{oracle-client-id}}" />
+				<set-variable name="oracleClientSecret" value="{{oracle-client-secret}}" />
+				<send-request mode="new" response-variable-name="oracleResponse" timeout="20" ignore-error="false">
+					<set-url>{{oracle-token-url}}</set-url>
+					<set-method>POST</set-method>
+					<set-header name="Content-Type" exists-action="override">
+						<value>application/x-www-form-urlencoded</value>
+					</set-header>
+					<set-header name="Authorization" exists-action="override">
+						<value>@("Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes((string)context.Variables["oracleClientId"] + ":" + (string)context.Variables["oracleClientSecret"])))</value>
+					</set-header>
+					<set-body>@{
+                        var assertion = (string)JObject.Parse((string)context.Variables["oboBody"])["access_token"];
+                        if ("{{oracle-assertion-encoding}}" == "base64") {
+                            assertion = assertion.Replace('-', '+').Replace('_', '/');
+                            assertion = assertion.PadRight(assertion.Length + (4 - assertion.Length % 4) % 4, '=');
+                        }
+                        var fields = new string[] {
+                            "grant_type=" + Uri.EscapeDataString("urn:ietf:params:oauth:grant-type:saml2-bearer"),
+                            "assertion=" + Uri.EscapeDataString(assertion),
+                            "scope=" + Uri.EscapeDataString("{{oracle-mcp-scopes}}")
+                        };
+                        return string.Join(((char)38).ToString(), fields);
+                    }</set-body>
+				</send-request>
+				<set-variable name="oracleClientSecret" value="" />
+				<set-variable name="oracleBody" value="@(((IResponse)context.Variables[&quot;oracleResponse&quot;]).Body.As&lt;string&gt;())" />
+				<choose>
+					<when condition="@(((IResponse)context.Variables[&quot;oracleResponse&quot;]).StatusCode != 200)">
+						<trace source="oracle-mcp-token-exchange" severity="error">
+							<message>@{
+                                var body = (string)context.Variables["oracleBody"];
+                                return "Oracle SAML 2.0 bearer grant failed: HTTP " + ((IResponse)context.Variables["oracleResponse"]).StatusCode + " " + body.Substring(0, Math.Min(400, body.Length));
+                            }</message>
+						</trace>
+						<return-response>
+							<set-status code="502" reason="Bad Gateway" />
+							<set-header name="Content-Type" exists-action="override">
+								<value>application/json</value>
+							</set-header>
+							<set-body>@(new JObject(new JProperty("error", "oracle_token_exchange_failed"), new JProperty("stage", "oracle_saml2_bearer"), new JProperty("requestId", context.RequestId.ToString())).ToString())</set-body>
+						</return-response>
+					</when>
+				</choose>
+				<set-variable name="oracleToken" value="@((string)JObject.Parse((string)context.Variables[&quot;oracleBody&quot;])[&quot;access_token&quot;])" />
+				<!-- Cache until 5 minutes before Oracle's expiry; a token that lives 5 minutes or less isn't cached. Built-in cache: volatile, per region. -->
+				<set-variable name="oracleTokenTtl" value="@((int)JObject.Parse((string)context.Variables[&quot;oracleBody&quot;])[&quot;expires_in&quot;] - 300)" />
+				<choose>
+					<when condition="@((int)context.Variables[&quot;oracleTokenTtl&quot;] &gt; 0)">
+						<cache-store-value key="@((string)context.Variables[&quot;oracleCacheKey&quot;])" value="@((string)context.Variables[&quot;oracleToken&quot;])" duration="@((int)context.Variables[&quot;oracleTokenTtl&quot;])" caching-type="internal" />
+					</when>
+				</choose>
+			</when>
+		</choose>
+		<!-- 3. The Oracle token replaces the Entra token; the Citadel subscription key is never forwarded. -->
+		<set-header name="Authorization" exists-action="override">
+			<value>@("Bearer " + (string)context.Variables["oracleToken"])</value>
+		</set-header>
+		<set-header name="api-key" exists-action="delete" />
+	</inbound>
+	<backend>
+		<base />
+	</backend>
+	<outbound>
+		<base />
+		<choose>
+			<!-- Oracle rejected the token (revoked or expired early): drop it so the next call mints a new one, and point the
+			     client at this gateway's metadata instead of Oracle IAM. Headers only; the streamed body is untouched. -->
+			<when condition="@(context.Response.StatusCode == 401 &amp;&amp; context.Variables.ContainsKey(&quot;oracleCacheKey&quot;))">
+				<cache-remove-value key="@((string)context.Variables[&quot;oracleCacheKey&quot;])" caching-type="internal" />
+				<set-header name="WWW-Authenticate" exists-action="override">
+					<value>@{
+                        var q = ((char)34).ToString();
+                        return "Bearer error=" + q + "invalid_token" + q + ", resource_metadata=" + q + "https://" + context.Request.OriginalUrl.Host + "/" + context.Api.Path + "/.well-known/oauth-protected-resource" + q;
+                    }</value>
+				</set-header>
+			</when>
+		</choose>
+	</outbound>
+	<on-error>
+		<base />
+		<choose>
+			<when condition="@(context.LastError != null &amp;&amp; context.LastError.Source == &quot;validate-azure-ad-token&quot;)">
+				<set-header name="WWW-Authenticate" exists-action="override">
+					<value>@{
+                        var q = ((char)34).ToString();
+                        return "Bearer error=" + q + "invalid_token" + q + ", resource_metadata=" + q + "https://" + context.Request.OriginalUrl.Host + "/" + context.Api.Path + "/.well-known/oauth-protected-resource" + q;
+                    }</value>
+				</set-header>
+			</when>
+		</choose>
+		<include-fragment fragment-id="raise-alert-events" />
+	</on-error>
+</policies>

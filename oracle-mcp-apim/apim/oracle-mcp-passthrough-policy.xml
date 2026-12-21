@@ -1,0 +1,48 @@
+<!--
+    Oracle MCP server through the Citadel AI Gateway, bridge mode (Option B in ../README.md, section 6):
+    Copilot Studio keeps its Oracle OAuth connection. APIM validates the Oracle access token at the edge and
+    forwards it unchanged, so no Oracle configuration changes beyond publishing the signing keys.
+
+    Named values: oracle-openid-config-url, oracle-token-issuer, oracle-token-audience, oracle-copilot-client-id.
+    Oracle prerequisite: identity domain settings > Access signing certificate > Configure client access, so
+    APIM can read the signing keys without signing in.
+    Citadel fragments: mcp-usage, raise-alert-events. Outside Citadel, delete the two include-fragment lines.
+
+    MCP streaming: never read context.Response.Body in this policy (buffering breaks Streamable HTTP).
+-->
+<policies>
+	<inbound>
+		<base />
+		<validate-jwt header-name="Authorization" require-scheme="Bearer" failed-validation-httpcode="401" failed-validation-error-message="Unauthorized. An Oracle access token for the Oracle MCP server is required." output-token-variable-name="oracleToken">
+			<openid-config url="{{oracle-openid-config-url}}" />
+			<audiences>
+				<audience>{{oracle-token-audience}}</audience>
+			</audiences>
+			<issuers>
+				<issuer>{{oracle-token-issuer}}</issuer>
+			</issuers>
+			<required-claims>
+				<!-- Only tokens obtained by Copilot Studio's Oracle client app. -->
+				<claim name="client_id" match="any">
+					<value>{{oracle-copilot-client-id}}</value>
+				</claim>
+			</required-claims>
+		</validate-jwt>
+		<rate-limit-by-key calls="60" renewal-period="60" counter-key="@(((Jwt)context.Variables[&quot;oracleToken&quot;]).Subject ?? &quot;unknown&quot;)" />
+		<!-- Citadel FinOps usage metric (inbound only, as in the hub's baseline MCP policy). -->
+		<set-variable name="publishedBackendId" value="@(context.Api?.Name?.ToString() ?? &quot;NA&quot;)" />
+		<include-fragment fragment-id="mcp-usage" />
+		<!-- Authorization is forwarded unchanged; the Citadel subscription key is not. -->
+		<set-header name="api-key" exists-action="delete" />
+	</inbound>
+	<backend>
+		<base />
+	</backend>
+	<outbound>
+		<base />
+	</outbound>
+	<on-error>
+		<base />
+		<include-fragment fragment-id="raise-alert-events" />
+	</on-error>
+</policies>

@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An offline, evidence-backed architecture simulation. All activity and payloads are synthetic.">
+<title>Architecture simulation</title>
+<!-- Theme adapted from Foundry-Samples obo-poc-sa/simulation/playground.html
+     @ ca0d1e36ee92716a5680296f3dbee9bc8a464a93. Interaction inspiration:
+     OBO playground / Azure AI Gateway Labs, Lab 00. See ../NOTICE.md in the skill package.
+     The generic renderer and playback implementation are original. -->
+<script>
+  (() => {
+    const param = new URLSearchParams(window.location.search).get("scoutTheme");
+    const theme =
+      param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-theme", theme);
+  })();
+  // Honor an explicit light override even when the operating system uses dark mode.
+  {
+    const requested = new URLSearchParams(location.search).get('scoutTheme');
+    if (requested === 'light' || requested === 'dark') document.documentElement.dataset.theme = requested;
+    else document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --cp-bg: #f7f4ef;
+  --cp-bg-elevated: #fcfbf8;
+  --cp-surface: #ffffff;
+  --cp-surface-soft: #f5f5f5;
+  --cp-border: #dedede;
+  --cp-border-strong: #919191;
+  --cp-text: #242424;
+  --cp-text-muted: #5c5c5c;
+  --cp-text-soft: #6f6f6f;
+  --cp-accent: #b11f4b;
+  --cp-accent-hover: #9a1a41;
+  --cp-accent-soft: rgba(177, 31, 75, 0.08);
+  --cp-accent-fg: #ffffff;
+  --cp-success: #16a34a;
+  --cp-danger: #dc2626;
+  --cp-warning: #f59e0b;
+  --cp-link: #0078d4;
+  --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+  --cp-overlay: rgba(255, 255, 255, 0.8);
+  --cp-panel: rgba(255, 255, 255, 0.86);
+  --cp-panel-strong: rgba(255, 255, 255, 0.96);
+  --cp-sheen: rgba(255, 255, 255, 0.55);
+  --cp-highlight: rgba(177, 31, 75, 0.12);
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --cp-bg: #3d3b3a;
+  --cp-bg-elevated: #343231;
+  --cp-surface: #292929;
+  --cp-surface-soft: #2e2e2e;
+  --cp-border: #474747;
+  --cp-border-strong: #5f5f5f;
+  --cp-text: #dedede;
+  --cp-text-muted: #919191;
+  --cp-text-soft: #b0b0b0;
+  --cp-accent: #fd8ea1;
+  --cp-accent-hover: #fb7b91;
+  --cp-accent-soft: rgba(253, 142, 161, 0.14);
+  --cp-accent-fg: #1a1a1a;
+  --cp-success: #4ade80;
+  --cp-danger: #f87171;
+  --cp-warning: #fbbf24;
+  --cp-link: #4da6ff;
+  --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+  --cp-overlay: rgba(41, 41, 41, 0.88);
+  --cp-panel: rgba(41, 41, 41, 0.72);
+  --cp-panel-strong: rgba(41, 41, 41, 0.96);
+  --cp-sheen: rgba(255, 255, 255, 0.04);
+  --cp-highlight: rgba(253, 142, 161, 0.12);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--cp-bg); color: var(--cp-text); font: 14px/1.6 "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif; }
+button, select { font: inherit; color: var(--cp-text); background: var(--cp-surface); border: 1px solid var(--cp-border); border-radius: .625rem; padding: 8px 12px; }
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--cp-accent); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 3px; }
+button.primary { background: var(--cp-accent); border-color: var(--cp-accent); color: var(--cp-accent-fg); font-weight: 650; }
+button.primary:hover { background: var(--cp-accent-hover); }
+button[aria-pressed="true"] { border-color: var(--cp-accent); background: var(--cp-accent-soft); color: var(--cp-accent); }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(28px, 4vw, 48px); line-height: 1.15; letter-spacing: -.035em; margin: 8px 0 16px; }
+h2 { font-size: 18px; } h3 { font-size: 14px; }
+pre, code, .mono { font-family: Consolas, "Courier New", Courier, monospace; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; max-height: 320px; overflow: auto; }
+.shell { max-width: 1800px; margin: auto; padding: 0 24px; }
+header { border-bottom: 1px solid var(--cp-border); background: var(--cp-bg-elevated); }
+header .shell, .row, .controls, .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+header .shell { justify-content: space-between; padding-top: 16px; padding-bottom: 16px; }
+.brand { font-weight: 650; }
+.brand span { background: var(--cp-accent); color: var(--cp-accent-fg); padding: 8px; border-radius: .625rem; margin-right: 12px; }
+.hero { display: flex; justify-content: space-between; gap: 24px; padding: 32px 0; }
+.hero p { max-width: 920px; }
+.eyebrow { color: var(--cp-accent); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.muted, .small { color: var(--cp-text-muted); } .small { font-size: 12px; }
+.offline { min-width: 180px; border-left: 1px solid var(--cp-border); padding-left: 20px; }
+.offline strong { color: var(--cp-success); }
+.card { border: 1px solid var(--cp-border); border-radius: 16px; background: var(--cp-surface); overflow: hidden; }
+.section, .toolbar { padding: 20px; }
+.section { border-bottom: 1px solid var(--cp-border); }
+.section p + p { margin-top: 8px; }
+.section h2 { margin-bottom: 12px; }
+.row { justify-content: space-between; }
+#scenarios { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.workbench { display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+.canvas-pane { min-width: 0; }
+.canvas-scroll { overflow: auto; max-height: 740px; padding: 8px; background: var(--cp-bg-elevated); }
+#canvas-size { position: relative; }
+#diagram { position: relative; transform-origin: top left; }
+#diagram > svg { position: absolute; inset: 0; overflow: visible; }
+.zone { fill: var(--cp-surface); stroke: var(--cp-border); stroke-dasharray: 4 5; }
+.zone-label { fill: var(--cp-text-soft); font: 12px "Segoe UI", Aptos, Calibri, sans-serif; letter-spacing: 1px; }
+.flow-request { --flow: var(--cp-link); }
+.flow-event { --flow: var(--cp-warning); }
+.flow-data { --flow: var(--cp-success); }
+.flow-identity { --flow: var(--cp-accent); }
+.flow-control { --flow: var(--cp-text-muted); }
+.wire { fill: none; stroke: var(--flow); stroke-width: 2; opacity: .38; }
+.wire.visited { opacity: .7; }
+.wire.active { opacity: 1; stroke-width: 4; }
+.wire.active.warning { stroke: var(--cp-warning); }
+.wire.active.failure, .wire.active.blocked { stroke: var(--cp-danger); }
+.packet { fill: var(--flow); stroke: var(--cp-surface); stroke-width: 2; }
+.packet.warning { fill: var(--cp-warning); }
+.packet.failure, .packet.blocked { fill: var(--cp-danger); }
+.edge-label { fill: var(--cp-text-muted); font: 11px "Segoe UI", Aptos, Calibri, sans-serif; paint-order: stroke; stroke: var(--cp-surface); stroke-width: 4; stroke-linejoin: round; }
+.node { position: absolute; width: 188px; height: 88px; padding: 8px 12px; text-align: left; border-left: 4px solid var(--flow); overflow: hidden; }
+.node strong { display: block; font-size: 13px; overflow-wrap: anywhere; line-height: 1.3; }
+.node small { display: block; color: var(--cp-text-muted); font-size: 11px; margin-top: 4px; }
+.node.active { outline: 3px solid var(--flow); outline-offset: 2px; }
+.node.failure, .node.blocked { outline-color: var(--cp-danger); border-left-color: var(--cp-danger); }
+.node.warning { outline-color: var(--cp-warning); }
+.legend { padding: 12px 20px; font-size: 11px; color: var(--cp-text-muted); border-bottom: 1px solid var(--cp-border); }
+.legend span { border-left: 16px solid var(--flow); padding-left: 6px; }
+.status { margin: 16px 20px; border-left: 4px solid var(--cp-link); padding: 12px 16px; background: var(--cp-bg-elevated); overflow-wrap: anywhere; }
+.status[data-status="failure"], .status[data-status="blocked"] { border-color: var(--cp-danger); }
+.status[data-status="warning"] { border-color: var(--cp-warning); }
+.status[data-status="success"] { border-color: var(--cp-success); }
+#live-state { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.progress { height: 4px; background: var(--cp-border); }
+#progress-fill { width: 0; height: 100%; background: var(--cp-accent); }
+.toolbar { background: var(--cp-bg-elevated); border-bottom: 1px solid var(--cp-border); }
+.controls { gap: 8px; } .controls label { font-size: 12px; }
+.inspector { padding: 20px; border-left: 1px solid var(--cp-border); background: var(--cp-bg-elevated); overflow-wrap: anywhere; min-width: 0; }
+.inspector h2 { margin-bottom: 16px; }
+.inspector h3 { margin: 12px 0 8px; font-size: 18px; }
+.inspector details { margin-top: 16px; }
+.payload { margin-top: 16px; padding: 12px; background: var(--cp-surface); border: 1px solid var(--cp-border); border-radius: .625rem; }
+.evidence { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--cp-border); font-size: 12px; }
+.checks { list-style: none; padding: 0; }
+.checks li { padding: 8px 0; border-bottom: 1px solid var(--cp-border); }
+.checks strong { color: var(--cp-success); } .checks .failed strong { color: var(--cp-danger); }
+#trace { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 280px; overflow: auto; padding: 4px; }
+.trace-step { text-align: left; font-size: 12px; }
+.trace-step[aria-current="step"] { border-color: var(--cp-accent); background: var(--cp-accent-soft); }
+.trace-step small { display: block; color: var(--cp-text-muted); }
+.metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; }
+.metric { padding: 16px 20px; }
+.metric strong { display: block; font-size: 24px; font-family: Consolas, "Courier New", Courier, monospace; }
+.notes { padding: 20px; margin-bottom: 24px; overflow-wrap: anywhere; }
+.notes h2 { margin: 0 0 12px; }
+summary { cursor: pointer; font-weight: 600; }
+details + details { margin-top: 16px; }
+li { margin-bottom: 4px; }
+#connections { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#error { padding: 20px; border: 2px solid var(--cp-danger); }
+.skip { position: absolute; top: -100px; padding: 8px; background: var(--cp-surface); color: var(--cp-link); z-index: 3; }
+.skip:focus { top: 8px; left: 8px; }
+footer { border-top: 1px solid var(--cp-border); padding: 20px 0; font-size: 12px; color: var(--cp-text-muted); }
+@media (max-width: 1100px) {
+  .workbench { grid-template-columns: 1fr; }
+  .inspector { border-left: 0; border-top: 1px solid var(--cp-border); }
+}
+@media (max-width: 650px) {
+  .shell { padding: 0 12px; } .hero { flex-direction: column; padding: 24px 0; }
+  .offline { border-left: 0; padding-left: 0; }
+  .section, .toolbar, .inspector, .notes { padding: 16px; }
+  #trace { grid-template-columns: 1fr; }
+  .metrics { gap: 8px; } .metric { padding: 12px 8px; }
+  .metric strong { font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+<a href="#simulation" class="skip">Skip to simulation</a>
+<header><div class="shell"><div class="brand"><span>ARCH</span>Architecture / interactive lab</div><button type="button" id="theme">Switch theme</button></div></header>
+<main class="shell">
+  <div id="error" role="alert" hidden></div>
+  <section class="hero" aria-labelledby="heading">
+    <div><p class="eyebrow">From architecture evidence to an explorable flow</p><h1 id="heading"></h1><p class="muted" id="description"></p></div>
+    <div class="offline"><strong>Offline teaching model</strong><p class="small">No real requests or credentials.<br>Timing and payloads are synthetic.</p></div>
+  </section>
+  <section class="card" id="simulation" aria-labelledby="simulation-heading">
+    <div class="section"><p class="eyebrow">01 / Choose an operation</p><h2 id="simulation-heading">Follow the architecture</h2><div id="scenarios" role="group" aria-label="Scenarios"></div><p id="scenario-description"></p><p class="small" id="expectation"></p><div id="scenario-evidence"></div></div>
+    <div class="workbench">
+      <div class="canvas-pane">
+        <div class="toolbar row"><strong>Architecture map</strong><div class="controls" role="group" aria-label="Diagram zoom"><button type="button" id="zoom-out" aria-label="Zoom out">-</button><span id="zoom-label" class="small"></span><button type="button" id="zoom-in" aria-label="Zoom in">+</button><button type="button" id="fit">Fit</button></div></div>
+        <div class="canvas-scroll" id="canvas-scroll" tabindex="0" role="region" aria-label="Architecture diagram, scroll to explore"><div id="canvas-size"><div id="diagram"><svg id="map" role="img" aria-labelledby="map-title map-description"><title id="map-title">Architecture connections</title><desc id="map-description">Directed connections. Use the component buttons to inspect responsibilities and the connections list below for edge details.</desc></svg></div></div></div>
+        <div class="legend" aria-label="Connection types"><span class="flow-request">Request / response</span><span class="flow-event">Event</span><span class="flow-data">Data</span><span class="flow-identity">Identity</span><span class="flow-control">Control</span><span class="flow-control">Failure: STOP text + red path</span></div>
+        <div class="status" id="live" role="status" aria-live="polite" aria-atomic="true"><p id="live-state">Ready</p><h3 id="live-title"></h3><p class="small" id="live-detail"></p></div>
+        <div class="progress" id="progress" role="progressbar" aria-label="Completed frames" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0"><div id="progress-fill"></div></div>
+        <div class="toolbar row"><div class="controls"><button type="button" id="reset">Reset</button><button type="button" id="prev">Previous</button><button type="button" id="play" class="primary">Play</button><button type="button" id="next">Next</button></div><div class="controls"><label>Speed <select id="speed"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option></select></label><button type="button" id="export">Export trace</button></div></div>
+        <section class="section" aria-labelledby="trace-heading"><div class="row"><h2 id="trace-heading">Scenario trace</h2><span class="small">Click a frame to inspect it</span></div><div id="trace" role="group" aria-label="Trace frames"></div></section>
+      </div>
+      <aside class="inspector" aria-label="Architecture inspector"><p class="eyebrow">02 / Under the hood</p><h2>Inspector</h2><div id="inspector"></div></aside>
+    </div>
+  </section>
+  <section class="metrics" aria-label="Modeled counters, not live telemetry"><div class="card metric"><strong id="metric-frames">0 / 0</strong><span class="small">Completed frames</span></div><div class="card metric"><strong id="metric-time">0.00 s</strong><span class="small">Modeled time, not latency</span></div><div class="card metric"><strong id="metric-outcome">Ready</strong><span class="small">Scenario state</span></div></section>
+  <section class="card notes" aria-labelledby="evidence-heading"><p class="eyebrow">03 / Evidence, not invention</p><h2 id="evidence-heading">Assumptions and limitations</h2><h3>Assumptions</h3><ul id="assumptions"></ul><h3>Limitations</h3><ul id="limitations"></ul><details><summary>Source evidence</summary><ul id="sources"></ul></details><details><summary>Inspect all connections</summary><div id="connections"></div></details><p class="small">Observed = present in the supplied evidence, not verified in a deployment. Inferred/illustrative behavior is labeled. Simulation success does not prove security, performance, cost or availability.</p></section>
+</main>
+<footer><div class="shell">arch-simulation / Synthetic, deterministic playback. No services are invoked. Interaction inspired by the Foundry-Samples OBO playground and Azure AI Gateway Labs, Lab 00; see the skill's repository NOTICE.</div></footer>
+<script type="application/json" id="architecture-model">{"version":1,"title":"One order. Several independent journeys.","description":"A vendor-neutral example combining synchronous ingress, durable state and parallel event consumers. Follow a successful order, stop at a rejected request, or recover from a modeled notification failure.","sources":[{"id":"example","label":"Authored example","location":"examples/order-platform.json (synthetic reference, not a deployed project)"}],"assumptions":["This entire topology is an illustrative teaching example, not an architecture discovered in the user's project.","An accepted order is persisted before its event is published; atomicity between these operations is not modeled.","The broker fans out to independent subscribers. The retry scenario assumes a bounded subscriber retry."],"limitations":["Durations are animation timings, not measured latency. No capacity, cost, delivery guarantee or availability is implied.","TLS, token issuance, real authorization, broker acknowledgments, outbox atomicity and real network errors are not implemented.","HTTP 202 means accepted, not that every subscriber has completed. Exactly-once processing is not asserted."],"groups":[{"id":"experience","label":"Experience and ingress / logical grouping"},{"id":"application","label":"Application and messaging / logical grouping"},{"id":"consumers","label":"Independent event consumers / logical grouping"},{"id":"persistence","label":"Durable state / logical grouping"}],"nodes":[{"id":"client","label":"Browser client","kind":"user","group":"experience","column":0,"detail":"Submits one synthetic order and receives acceptance or validation failure.","basis":"illustrative","evidence":["example"],"notes":"Synthetic client; no real user or account."},{"id":"gateway","label":"API gateway","kind":"gateway","group":"experience","column":1,"detail":"Represents ingress validation. Rejects invalid requests before the order service.","basis":"illustrative","evidence":["example"],"notes":"Validation is narrated, not executed against a real policy engine."},{"id":"orders","label":"Order service","kind":"service","group":"application","column":1,"detail":"Coordinates persistence and event publication, then acknowledges the caller.","basis":"illustrative","evidence":["example"],"notes":"No particular language, framework or cloud service is required."},{"id":"broker","label":"Event broker","kind":"queue","group":"application","column":2,"detail":"Delivers the synthetic OrderAccepted event to two independent subscribers.","basis":"illustrative","evidence":["example"],"notes":"Topic/subscription mechanics and acknowledgments are compressed."},{"id":"inventory","label":"Inventory worker","kind":"compute","group":"consumers","column":2,"detail":"Illustrates reservation work triggered by an accepted order.","basis":"illustrative","evidence":["example"],"notes":"Reservation state and compensation are outside this model."},{"id":"notification","label":"Notification worker","kind":"external","group":"consumers","column":3,"detail":"Illustrates notification processing, including one recoverable failure.","basis":"illustrative","evidence":["example"],"notes":"No actual email or message is composed or sent."},{"id":"database","label":"Order database","kind":"store","group":"persistence","column":1,"detail":"Represents durable storage of a synthetic order.","basis":"illustrative","evidence":["example"],"notes":"Transaction isolation, replication and actual persistence are not simulated."}],"edges":[{"id":"submit","from":"client","to":"gateway","label":"POST order","kind":"request","detail":"Synthetic API request to submit an order.","basis":"illustrative","evidence":["example"],"notes":"HTTP-shaped teaching contract, not a live endpoint."},{"id":"forward","from":"gateway","to":"orders","label":"Validated request","kind":"request","detail":"The accepted request crosses ingress to the application.","basis":"illustrative","evidence":["example"],"notes":"No real authentication or authorization occurs."},{"id":"persist","from":"orders","to":"database","label":"Write order","kind":"data","detail":"An illustrative durable write.","basis":"illustrative","evidence":["example"],"notes":"The animation narrates a write; it does not open a database."},{"id":"publish","from":"orders","to":"broker","label":"OrderAccepted","kind":"event","detail":"Publish an accepted-order event.","basis":"illustrative","evidence":["example"],"notes":"The publish/write dual-write gap is intentionally disclosed."},{"id":"reserve","from":"broker","to":"inventory","label":"Reserve stock","kind":"event","detail":"Deliver to the inventory subscription.","basis":"illustrative","evidence":["example"],"notes":"Delivery guarantees and deduplication are not modeled."},{"id":"notify","from":"broker","to":"notification","label":"Notify","kind":"event","detail":"Deliver to the notification subscription.","basis":"illustrative","evidence":["example"],"notes":"Retries reuse this same connection, not a fabricated service."},{"id":"ack","from":"orders","to":"gateway","label":"202 accepted","kind":"request","detail":"Acknowledge acceptance independently of subscriber completion.","basis":"illustrative","evidence":["example"],"notes":"Illustrative response status for this example only."},{"id":"response","from":"gateway","to":"client","label":"202 response","kind":"request","detail":"Return acceptance to the browser.","basis":"illustrative","evidence":["example"],"notes":"Does not promise subscriber completion."},{"id":"reject","from":"gateway","to":"client","label":"400 rejected","kind":"control","detail":"Return a modeled validation error without forwarding.","basis":"illustrative","evidence":["example"],"notes":"Boundary-level example, not a universal error mapping."}],"scenarios":[{"id":"accepted","label":"Accepted + fan-out","description":"A request is persisted, published and acknowledged; independent consumers then process the event concurrently.","expectation":"The browser receives acceptance; both modeled subscribers finish.","basis":"illustrative","evidence":["example"],"notes":"A deliberately simplified combined request/event journey.","steps":[{"title":"Submit order","detail":"The browser submits one synthetic order.","edges":["submit"],"status":"running","durationMs":900,"payload":{"orderId":"demo-order-001","items":[{"sku":"demo-item","quantity":1}]}},{"title":"Validate at ingress","detail":"Required fields pass the modeled ingress contract.","focus":["gateway"],"status":"running","durationMs":700,"checks":[{"label":"Required fields present (modeled)","pass":true}]},{"title":"Forward to order service","detail":"Ingress forwards the accepted request.","edges":["forward"],"status":"running","durationMs":800},{"title":"Persist the accepted order","detail":"The modeled order becomes durable before publication.","edges":["persist"],"status":"running","durationMs":1000,"checks":[{"label":"Write accepted (modeled)","pass":true}]},{"title":"Publish the event","detail":"OrderAccepted becomes available to independent subscribers.","edges":["publish"],"status":"running","durationMs":900,"payload":{"event":"OrderAccepted","orderId":"demo-order-001","correlationId":"demo-trace-001"}},{"title":"Acknowledge acceptance","detail":"HTTP 202 does not wait for subscriber completion.","edges":["ack"],"status":"running","durationMs":700},{"title":"Return to browser","detail":"The browser sees acceptance, not proof of fulfillment.","edges":["response"],"status":"running","durationMs":700},{"title":"Process subscribers concurrently","detail":"Both event connections are active in the same frame.","edges":["reserve","notify"],"status":"running","durationMs":1400},{"title":"Modeled journey completed","detail":"The two independent workers complete this teaching scenario.","focus":["inventory","notification"],"status":"success","durationMs":800,"checks":[{"label":"Both modeled consumers completed","pass":true}]}]},{"id":"rejected","label":"Rejected at ingress","description":"A missing required field stops the request before application or storage activity.","expectation":"STOP at ingress. No order write, event or subscriber work occurs.","basis":"illustrative","evidence":["example"],"notes":"An injected malformed request, not a security test against a real gateway.","steps":[{"title":"Submit incomplete order","detail":"The synthetic request omits its items.","edges":["submit"],"status":"running","durationMs":1000,"payload":{"orderId":"demo-order-002"}},{"title":"Validation rejects the request","detail":"Ingress rejects the contract. The following return only reports the failure; it performs no application work.","focus":["gateway"],"status":"warning","durationMs":900,"checks":[{"label":"Required items present","pass":false}]},{"title":"STOP / no downstream activity","detail":"The modeled gateway returns 400. The order service, database and consumers are never visited.","edges":["reject"],"status":"blocked","durationMs":1000,"checks":[{"label":"Request eligible for forwarding","pass":false}],"payload":{"status":400,"error":"demo_missing_items"}}]},{"id":"retry","label":"Subscriber retry","description":"Starting from an already accepted event, one subscriber succeeds while the other recovers on attempt two.","expectation":"One bounded notification retry succeeds; the order is not resubmitted.","basis":"illustrative","evidence":["example"],"notes":"Retry policy is an explicit assumption. This scenario starts after publication, not at browser ingress.","steps":[{"title":"Existing accepted event","detail":"Precondition: demo-order-003 has already been accepted and its event published.","focus":["broker"],"status":"running","durationMs":800,"payload":{"event":"OrderAccepted","orderId":"demo-order-003"}},{"title":"Attempt 1 / concurrent delivery","detail":"Both subscriptions receive the same correlated synthetic event.","edges":["reserve","notify"],"status":"running","durationMs":1400},{"title":"Notification temporarily fails","detail":"Inventory completes; notification is retryable under the assumed bounded policy.","focus":["notification"],"status":"warning","durationMs":1000,"checks":[{"label":"Notification attempt 1 accepted","pass":false}],"payload":{"attempt":1,"error":"demo_temporary_failure","maxAttempts":2}},{"title":"Modeled retry wait","detail":"The broker retains this subscriber's work. The wait is illustrative, not a measured backoff.","focus":["broker"],"status":"warning","durationMs":1400},{"title":"Attempt 2 / notification only","detail":"Retry the same notification connection; inventory is not repeated.","edges":["notify"],"status":"running","durationMs":1200,"payload":{"orderId":"demo-order-003","attempt":2}},{"title":"Recovered within the bound","detail":"The modeled second attempt succeeds. There is no third attempt.","focus":["notification"],"status":"success","durationMs":800,"checks":[{"label":"Notification attempt 2 accepted (modeled)","pass":true}]}]}]}</script>
+<script>
+'use strict';
+(() => {
+  const $ = id => document.getElementById(id);
+  let model;
+  try { model = JSON.parse($('architecture-model').textContent); }
+  catch (error) {
+    $('error').hidden = false;
+    $('error').textContent = `Unable to load architecture model. Generate this page with scripts/render.mjs. ${error.message}`;
+    throw error;
+  }
+  const element = (tag, text, className) => {
+    const item = document.createElement(tag);
+    if (text !== undefined) item.textContent = text;
+    if (className) item.className = className;
+    return item;
+  };
+  const svg = (tag, attributes = {}) => {
+    const item = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [key, value] of Object.entries(attributes)) item.setAttribute(key, value);
+    return item;
+  };
+  const makeButton = (text, action, className) => {
+    const button = element('button', text, className);
+    button.type = 'button';
+    button.addEventListener('click', action);
+    return button;
+  };
+  const nodes = new Map(model.nodes.map(node => [node.id, node]));
+  const edges = new Map(model.edges.map(edge => [edge.id, edge]));
+  const sourceMap = new Map(model.sources.map(source => [source.id, source]));
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const nodeElements = new Map(), paths = new Map(), packets = new Map();
+  const scenarioButtons = new Map();
+  const tones = { user: 'request', service: 'request', gateway: 'control', identity: 'identity', store: 'data', queue: 'event', compute: 'data', external: 'control', observe: 'control', edge: 'event' };
+  const columnWidth = 320;
+  const width = Math.max(1000, (Math.max(...model.nodes.map(node => node.column)) + 1) * columnWidth + 48);
+  const height = model.groups.length * 174 + 24;
+  const positions = new Map(model.nodes.map(node => [node.id, {
+    x: node.column * columnWidth + 148,
+    y: model.groups.findIndex(group => group.id === node.group) * 174 + 108,
+  }]));
+  let scenario = model.scenarios[0], index = -1, progress = 0, playing = false;
+  let animation = null, lastTime = null, inspected = null, zoom = 1;
+  const current = () => scenario.steps[index];
+  const complete = () => index === scenario.steps.length - 1 && progress >= 1;
+  const completedCount = () => Math.max(0, index + (progress >= 1 ? 1 : 0));
+  const modeledTime = () => scenario.steps.slice(0, Math.max(0, index)).reduce((sum, step) => sum + step.durationMs, 0) + (current()?.durationMs ?? 0) * progress;
+  const stateLabel = () => complete() ? current().status.toUpperCase() : playing ? 'Playing' : index < 0 ? 'Ready' : 'Paused';
+  function provenance(item) {
+    const block = element('div', undefined, 'evidence');
+    block.append(element('strong', `Basis: ${item.basis}`));
+    if (item.notes) block.append(element('p', item.notes));
+    for (const id of item.evidence) {
+      const source = sourceMap.get(id);
+      block.append(element('p', `${source.label}: ${source.location}`, 'small'));
+    }
+    return block;
+  }
+  function renderInspector() {
+    const panel = $('inspector');
+    panel.replaceChildren();
+    if (inspected) {
+      const item = inspected.item;
+      panel.append(element('p', inspected.type, 'eyebrow'), element('h3', item.label), element('p', item.detail));
+      if (inspected.type === 'Component') panel.append(element('p', `Role: ${item.kind}`, 'small'));
+      else panel.append(element('p', `${nodes.get(item.from).label} -> ${nodes.get(item.to).label} / ${item.kind}`, 'small'));
+      panel.append(provenance(item));
+      panel.append(makeButton('Return to current frame', () => { inspected = null; renderInspector(); }));
+      return;
+    }
+    const step = current();
+    if (!step) {
+      panel.append(element('h3', 'Start with a scenario'), element('p', 'Play or step through the flow. Select a component or inspect a connection for its responsibility and evidence.', 'muted'));
+      return;
+    }
+    panel.append(element('p', `Frame ${index + 1} / ${step.status}`, 'eyebrow'), element('h3', step.title), element('p', step.detail));
+    if (step.edges?.length > 1) panel.append(element('p', `${step.edges.length} concurrent hops in this modeled frame.`, 'small'));
+    for (const id of step.edges ?? []) {
+      const edge = edges.get(id);
+      panel.append(makeButton(`${edge.label}: ${nodes.get(edge.from).label} -> ${nodes.get(edge.to).label}`, () => inspect('Connection', edge)));
+    }
+    if (step.checks?.length) {
+      panel.append(element('h3', 'Modeled checks'));
+      const checks = element('ul', undefined, 'checks');
+      for (const check of step.checks) {
+        const row = element('li', undefined, check.pass ? '' : 'failed');
+        row.append(element('strong', check.pass ? 'PASS / ' : 'STOP / '), document.createTextNode(check.label));
+        checks.append(row);
+      }
+      panel.append(checks);
+    }
+    if (Object.hasOwn(step, 'payload')) {
+      const payload = element('div', undefined, 'payload');
+      payload.append(element('strong', 'Synthetic payload / not sent'), element('pre', JSON.stringify(step.payload, null, 2)));
+      panel.append(payload);
+    }
+    panel.append(provenance(scenario));
+  }
+  function inspect(type, item) {
+    pause();
+    inspected = { type, item };
+    render();
+  }
+  function route(edge, at) {
+    const a = positions.get(edge.from), b = positions.get(edge.to);
+    const bend = (at % 3 - 1) * 18;
+    if (edge.from === edge.to) return `M ${a.x + 94} ${a.y - 20} C ${a.x + 170} ${a.y - 90}, ${a.x + 170} ${a.y + 90}, ${a.x + 94} ${a.y + 20}`;
+    if (a.x === b.x) {
+      const direction = b.y > a.y ? 1 : -1;
+      return `M ${a.x + bend} ${a.y + direction * 44} C ${a.x + direction * 100 + bend} ${a.y + direction * 70}, ${b.x + direction * 100 + bend} ${b.y - direction * 70}, ${b.x + bend} ${b.y - direction * 44}`;
+    }
+    const direction = b.x > a.x ? 1 : -1;
+    const start = a.x + direction * 94, end = b.x - direction * 102;
+    const mid = (start + end) / 2;
+    return `M ${start} ${a.y + bend} C ${mid} ${a.y + bend}, ${mid} ${b.y + bend}, ${end} ${b.y + bend}`;
+  }
+  function setupMap() {
+    const map = $('map');
+    map.setAttribute('width', width); map.setAttribute('height', height);
+    map.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    $('diagram').style.width = `${width}px`; $('diagram').style.height = `${height}px`;
+    const defs = svg('defs');
+    const marker = svg('marker', { id: 'arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' });
+    marker.append(svg('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: 'var(--cp-text-muted)' }));
+    defs.append(marker); map.append(defs);
+    model.groups.forEach((group, at) => {
+      map.append(svg('rect', { x: 8, y: at * 174 + 8, width: width - 16, height: 160, rx: 12, class: 'zone' }));
+      const label = svg('text', { x: 24, y: at * 174 + 32, class: 'zone-label' });
+      label.textContent = group.label.toUpperCase(); map.append(label);
+    });
+    model.edges.forEach((edge, at) => {
+      const group = svg('g', { class: `flow-${edge.kind}` });
+      const path = svg('path', { d: route(edge, at), class: 'wire', 'marker-end': 'url(#arrow)' });
+      const title = svg('title'); title.textContent = `${edge.label}: ${edge.detail}`;
+      path.append(title); group.append(path);
+      const mid = path;
+      map.append(group);
+      const point = mid.getPointAtLength(mid.getTotalLength() / 2);
+      const label = svg('text', { x: point.x, y: point.y - 8, class: 'edge-label', 'text-anchor': 'middle' });
+      label.textContent = edge.label; group.append(label);
+      paths.set(edge.id, path);
+    });
+    model.edges.forEach(edge => {
+      const packet = svg('circle', { r: 6, class: `packet flow-${edge.kind}`, visibility: 'hidden' });
+      map.append(packet); packets.set(edge.id, packet);
+    });
+    model.nodes.forEach(node => {
+      const point = positions.get(node.id);
+      const button = makeButton('', () => inspect('Component', node), `node flow-${tones[node.kind]}`);
+      button.dataset.node = node.id;
+      button.style.left = `${point.x - 94}px`; button.style.top = `${point.y - 44}px`;
+      button.setAttribute('aria-label', `Inspect ${node.label}`);
+      button.title = `${node.label} / ${node.kind} / ${node.basis}`;
+      button.append(element('strong', node.label), element('small', `${node.kind.toUpperCase()} / ${node.basis}`));
+      $('diagram').append(button); nodeElements.set(node.id, button);
+    });
+  }
+  function applyZoom(value) {
+    zoom = Math.max(.5, Math.min(1.5, value));
+    $('diagram').style.transform = `scale(${zoom})`;
+    $('canvas-size').style.width = `${width * zoom}px`; $('canvas-size').style.height = `${height * zoom}px`;
+    $('zoom-label').textContent = `${Math.round(zoom * 100)}%`;
+  }
+  function drawPackets() {
+    for (const id of current()?.edges ?? []) {
+      const path = paths.get(id), packet = packets.get(id);
+      const point = path.getPointAtLength(path.getTotalLength() * (reduced.matches ? 1 : progress));
+      packet.setAttribute('cx', point.x); packet.setAttribute('cy', point.y);
+    }
+  }
+  function renderTiming() {
+    $('metric-frames').textContent = `${completedCount()} / ${scenario.steps.length}`;
+    $('metric-time').textContent = `${(modeledTime() / 1000).toFixed(2)} s`;
+    $('metric-outcome').textContent = stateLabel();
+    $('progress').setAttribute('aria-valuemax', scenario.steps.length);
+    $('progress').setAttribute('aria-valuenow', completedCount());
+    $('progress-fill').style.width = `${100 * completedCount() / scenario.steps.length}%`;
+    drawPackets();
+  }
+  function render() {
+    const step = current();
+    const activeEdges = new Set(step?.edges ?? []);
+    const activeNodes = new Set(step?.focus ?? []);
+    for (const id of activeEdges) { const edge = edges.get(id); activeNodes.add(edge.from); activeNodes.add(edge.to); }
+    const visited = new Set(scenario.steps.slice(0, Math.max(0, index)).flatMap(item => item.edges ?? []));
+    paths.forEach((path, id) => {
+      path.setAttribute('class', `wire${visited.has(id) ? ' visited' : ''}${activeEdges.has(id) ? ` active ${step.status}` : ''}`);
+      const packet = packets.get(id);
+      packet.setAttribute('visibility', activeEdges.has(id) ? 'visible' : 'hidden');
+      packet.setAttribute('class', `packet flow-${edges.get(id).kind}${activeEdges.has(id) ? ` ${step.status}` : ''}`);
+    });
+    nodeElements.forEach((button, id) => {
+      button.className = `node flow-${tones[nodes.get(id).kind]}${activeNodes.has(id) ? ` active ${step.status}` : ''}`;
+      button.setAttribute('aria-pressed', String(inspected?.type === 'Component' && inspected.item.id === id));
+    });
+    $('live').dataset.status = step?.status ?? 'ready';
+    $('live-state').textContent = `${stateLabel()}${step ? ` / ${step.status}` : ''}`;
+    $('live-title').textContent = step?.title ?? 'Choose a scenario, then Play or Next';
+    $('live-detail').textContent = step?.detail ?? 'Use the map to inspect components. All frames, checks and payloads are synthetic.';
+    $('play').textContent = playing ? 'Pause' : complete() ? 'Replay' : 'Play';
+    $('play').setAttribute('aria-pressed', String(playing));
+    $('prev').disabled = index < 0;
+    $('next').disabled = complete();
+    $('reset').disabled = index < 0 && !playing;
+    $('trace').querySelectorAll('button').forEach((button, at) => {
+      if (at === index) button.setAttribute('aria-current', 'step');
+      else button.removeAttribute('aria-current');
+      button.querySelector('small').textContent = `${at < completedCount() ? 'Completed' : 'Not completed'} / ${scenario.steps[at].status}`;
+    });
+    renderTiming(); renderInspector();
+  }
+  function pause() {
+    playing = false;
+    cancelAnimationFrame(animation);
+    animation = null; lastTime = null;
+  }
+  function seek(at) {
+    pause(); inspected = null;
+    index = Math.max(-1, Math.min(scenario.steps.length - 1, at));
+    progress = index < 0 ? 0 : 1;
+    render();
+  }
+  function tick(now) {
+    if (!playing) return;
+    if (lastTime !== null) progress = Math.min(1, progress + (now - lastTime) * Number($('speed').value) / current().durationMs);
+    lastTime = now;
+    if (progress >= 1) {
+      if (index === scenario.steps.length - 1) { pause(); render(); return; }
+      index++; progress = 0; inspected = null; render();
+    } else renderTiming();
+    animation = requestAnimationFrame(tick);
+  }
+  function togglePlay() {
+    if (playing) { pause(); render(); return; }
+    if (complete()) { index = 0; progress = 0; }
+    else if (index < 0 || progress >= 1) { index++; progress = 0; }
+    inspected = null; playing = true; lastTime = null;
+    render(); animation = requestAnimationFrame(tick);
+  }
+  function selectScenario(definition) {
+    pause(); scenario = definition; index = -1; progress = 0; inspected = null;
+    scenarioButtons.forEach((button, id) => button.setAttribute('aria-pressed', String(id === scenario.id)));
+    $('scenario-description').textContent = scenario.description;
+    $('expectation').textContent = `Expected modeled outcome: ${scenario.expectation}`;
+    $('scenario-evidence').replaceChildren(provenance(scenario));
+    $('trace').replaceChildren(...scenario.steps.map((step, at) => {
+      const button = makeButton('', () => seek(at), 'trace-step');
+      button.append(element('span', `${String(at + 1).padStart(2, '0')} / ${step.title}`), element('small'));
+      return button;
+    }));
+    render();
+  }
+  function exportTrace() {
+    const trace = {
+      version: 1, title: model.title, synthetic: true, scenarioId: scenario.id,
+      scenarioLabel: scenario.label, state: stateLabel(), completedFrames: completedCount(),
+      modeledElapsedMs: Math.round(modeledTime()), expectation: scenario.expectation,
+      basis: scenario.basis, evidence: scenario.evidence, notes: scenario.notes,
+      sources: model.sources, assumptions: model.assumptions, limitations: model.limitations,
+      frames: scenario.steps.slice(0, index + 1).map((step, at) => ({
+        frame: at + 1, completed: at < completedCount(), ...step,
+      })),
+    };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(trace, null, 2)], { type: 'application/json' }));
+    const link = element('a');
+    link.href = url; link.download = `architecture-trace-${scenario.id}.json`;
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  $('heading').textContent = model.title; document.title = `${model.title} | Architecture playground`;
+  $('description').textContent = model.description;
+  for (const key of ['assumptions', 'limitations']) {
+    const items = model[key].length ? model[key] : ['None declared in this model.'];
+    $(key).replaceChildren(...items.map(item => element('li', item)));
+  }
+  $('sources').replaceChildren(...model.sources.map(source => element('li', `${source.label}: ${source.location}`)));
+  $('connections').replaceChildren(...model.edges.map(edge => makeButton(`${edge.label}: ${nodes.get(edge.from).label} -> ${nodes.get(edge.to).label}`, () => inspect('Connection', edge))));
+  for (const definition of model.scenarios) {
+    const button = makeButton(definition.label, () => selectScenario(definition));
+    scenarioButtons.set(definition.id, button); $('scenarios').append(button);
+  }
+  $('play').addEventListener('click', togglePlay);
+  $('prev').addEventListener('click', () => seek(index - 1));
+  $('next').addEventListener('click', () => seek(index + 1));
+  $('reset').addEventListener('click', () => seek(-1));
+  $('export').addEventListener('click', exportTrace);
+  $('zoom-out').addEventListener('click', () => applyZoom(zoom - .1));
+  $('zoom-in').addEventListener('click', () => applyZoom(zoom + .1));
+  $('fit').addEventListener('click', () => applyZoom(Math.min(1, ($('canvas-scroll').clientWidth - 16) / width)));
+  function themeLabel() {
+    $('theme').textContent = document.documentElement.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode';
+  }
+  $('theme').addEventListener('click', () => {
+    document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    themeLabel();
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && playing) { pause(); render(); } });
+  reduced.addEventListener('change', drawPackets);
+  themeLabel(); setupMap(); applyZoom(1); selectScenario(scenario);
+})();
+</script>
+</body>
+</html>
